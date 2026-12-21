@@ -16,7 +16,7 @@ export function TrainSettings() {
     <${Card} title=${t('train.set.rest.title')} icon="timer" color="var(--k-str)">
       ${RESTS.map(([k, l]) => html`<div class="kv wk-restrow"><span>${t(l)}</span><span class="row" style="gap:8px">
         <${NumIn} mode="numeric" cls="wk-sec" value=${p.rest[k]} label=${t(l)} onCommit=${(v) => { if (v != null && v >= 0 && v <= 3600) upd({ rest: Object.assign({}, p.rest, { [k]: Math.round(v) }) }); }}/>
-        <small class="hint">${t('train.col.sec')} · ${fmtClock(p.rest[k])}</small></span></div>`)}
+        <small class="hint">${fmtClock(p.rest[k])}</small></span></div>`)}
       <div class="hint">${t('train.set.rest.hint')}</div>
     <//>
     <${Card} title=${t('train.set.during')} icon="train" color="var(--k-str)" cls="wk-togs">

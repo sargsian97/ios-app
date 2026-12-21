@@ -19,6 +19,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: SC, locale: 'ru-RU' });
 await ctx.addInitScript(() => { window.JOURNAL_DEBUG = true; });
 const p = await ctx.newPage();
+p.setDefaultTimeout(8000);
 const errs = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 p.on('pageerror', (e) => { errs.push('pageerror: ' + e.message); console.log('PAGEERROR', e.message, (e.stack || '').split('\n').slice(0, 3).join(' | ')); });
@@ -188,9 +189,9 @@ await go('#/more/history');
 check('история открывается: календарь и день', await p.locator('.hist-cal').count() === 1 && await p.locator('.hist-day .lrow').count() >= 3);
 
 /* шаги */
-await go('#/body');
-const steps = p.getByLabel('Сегодня');
-if (await steps.count()) { await steps.first().fill('12345'); await steps.first().blur(); await wait(400); }
+await go('#/train?open=steps');
+await p.locator('.sheet .bigin').fill('12345');
+await p.locator('.sheet').getByRole('button', { name: 'Сохранить' }).click(); await wait(400);
 check('шаги пишутся в новую модель', (await idbList('stepsEntries')).some((s) => s.steps === 12345));
 
 /* настройки */

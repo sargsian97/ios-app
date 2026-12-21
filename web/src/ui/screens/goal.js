@@ -12,6 +12,7 @@ import { warnLabel } from './onboarding.js';
 import { DietOptions, ProteinOptions } from './program-options.js';
 import { computeExpenditure, startTdeeFor } from '../food/expenditure.js';
 import { nutrientLabel, unitLabel } from '../food/labels.js';
+import { useEnergy } from '../food/parts.js';
 
 const WD = ['wd.0', 'wd.1', 'wd.2', 'wd.3', 'wd.4', 'wd.5', 'wd.6'];
 const GOAL_T = { lose: 'goal.lose', maintain: 'goal.maintain', gain: 'goal.gain' };
@@ -59,6 +60,7 @@ export function GoalScreen() {
   const today = todayYmd();
   const units = repos.profile.get().units;
   const wu = t(unitKey('weight', units));
+  const energy = useEnergy();
   const w = useWeight();
   const goal = repos.goal.active();
   const program = repos.macroProgram.active();
@@ -90,7 +92,7 @@ export function GoalScreen() {
     const plan = planFor(app, { goal, program, tdee, trendKg: w.last && w.last.trend, today });
     if (!plan) { setMsg(t('goal.err.noTdee')); return; }
     await writeTargets(app, program, plan.days, today);
-    setMsg(t('goal.recomputed', { k: fmtNum(plan.daily.kcal) }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : ''));
+    setMsg(t('goal.recomputed', { k: energy.fmt(plan.daily.kcal), u: energy.unit }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : ''));
   }
 
   return html`<${Page} title=${t('goal.title')} icon="target" color="linear-gradient(135deg,#5AB0FF,#0A84FF)" back="/more" backLabel=${t('nav.more')}>
@@ -109,9 +111,9 @@ export function GoalScreen() {
       ${program.style !== 'manual' ? html`<div class="kv"><span>${t('ob.diet')}</span><span>${t({ balanced: 'ob.diet.balancedFull', low_fat: 'ob.diet.lowFatFull', low_carb: 'ob.diet.lowCarbFull', keto: 'ob.diet.ketoFull' }[program.dietType])}</span></div>
         <div class="kv"><span>${t('ob.protein')}</span><span>${t({ low: 'ob.protein.low', moderate: 'ob.protein.moderateFull', high: 'ob.protein.high', very_high: 'ob.protein.veryHighFull' }[program.proteinLevel])}</span></div>
         <div class="kv"><span>${t('ob.distribution')}</span><span>${program.distribution === 'high_days' ? t('ob.dist.high') + ' · ' + program.highDays.map((d) => t(WD[d])).join(', ') : t('ob.dist.even')}</span></div>` : null}
-      <div class="kv"><span>${t('goal.tdee')}</span><span>${tdee ? fmtNum(tdee.tdee) + ' ' + t('unit.kcal') + ' · ' + t(TDEE_T[tdee.source]) : '—'}</span></div>
+      <div class="kv"><span>${t('goal.tdee')}</span><span>${tdee ? energy.fmt(tdee.tdee) + ' ' + energy.unit + ' · ' + t(TDEE_T[tdee.source]) : '—'}</span></div>
       <table class="ttab"><thead><tr><th></th><th>${t('food.goal')}</th><th>${t('food.macro.p')}</th><th>${t('food.macro.f')}</th><th>${t('food.macro.c')}</th></tr></thead>
-        <tbody>${targets.map((d, i) => html`<tr><td>${t(WD[i])}</td><td>${d ? fmtNum(d.kcal) : '—'}</td><td>${d ? fmtNum(d.protein) : '—'}</td><td>${d ? fmtNum(d.fat) : '—'}</td><td>${d ? fmtNum(d.carbs) : '—'}</td></tr>`)}</tbody></table>
+        <tbody>${targets.map((d, i) => html`<tr><td>${t(WD[i])}</td><td>${d ? energy.fmt(d.kcal) : '—'}</td><td>${d ? fmtNum(d.protein) : '—'}</td><td>${d ? fmtNum(d.fat) : '—'}</td><td>${d ? fmtNum(d.carbs) : '—'}</td></tr>`)}</tbody></table>
       <div class="stack" style="margin-top:12px">
         <button onClick=${recompute}>${program.style === 'manual' ? t('goal.manualEdit') : t('goal.recompute')}</button>
         <button onClick=${() => setSheet({ kind: 'program' })}>${t('goal.programEdit')}</button>
@@ -148,6 +150,7 @@ function GoalSheet({ open, goal, program, tdee, trendKg, onClose, onDone }) {
   const { repos } = app;
   const units = repos.profile.get().units;
   const wu = t(unitKey('weight', units));
+  const energy = useEnergy();
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -175,7 +178,7 @@ function GoalSheet({ open, goal, program, tdee, trendKg, onClose, onDone }) {
       else { if (goal) await repos.goal.update(goal.id, { status: 'archived' }); next = await repos.goal.create(data); }
       const plan = planFor(app, { goal: next, program, tdee, trendKg, today });
       if (plan) await writeTargets(app, program, plan.days, today);
-      onDone(plan ? t('goal.recomputed', { k: fmtNum(plan.daily.kcal) }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : '') : '');
+      onDone(plan ? t('goal.recomputed', { k: energy.fmt(plan.daily.kcal), u: energy.unit }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : '') : '');
       onClose();
     } catch (e) { setErr(t('food.editor.invalid')); }
   }
@@ -248,7 +251,7 @@ function ManualSheet({ open, program, targets, onClose }) {
     <${Segmented} value=${same ? 'same' : 'days'} onChange=${(v) => setSame(v === 'same')} options=${[['same', t('goal.manual.same')], ['days', t('goal.manual.days')]]}/>
     ${shown.map((r, i) => html`<div class="ltitle" style="margin-left:0">${same ? t('goal.manual.every') : t(WD[i])}</div>
       <div class="grid4">${[['kcal', t('unit.kcal')], ['protein', t('food.macro.p')], ['fat', t('food.macro.f')], ['carbs', t('food.macro.c')]].map(([k, l]) => html`<${Field} label=${l}><input inputmode="numeric" value=${r[k]} onInput=${(e) => setRow(i, k, e.currentTarget.value)}/><//>`)}</div>
-      ${(() => { const sum = Number(r.protein || 0) * 4 + Number(r.fat || 0) * 9 + Number(r.carbs || 0) * 4; return r.kcal && r.carbs && Math.abs(sum - Number(r.kcal)) > 30 ? html`<div class="hint warn">${t('goal.manual.mismatch', { k: fmtNum(sum) })}</div>` : null; })()}`)}
+      ${(() => { const sum = Number(r.protein || 0) * 4 + Number(r.fat || 0) * 9 + Number(r.carbs || 0) * 4; return r.kcal && r.carbs && Math.abs(sum - Number(r.kcal)) > 30 ? html`<div class="hint warn">${t('goal.manual.mismatch', { k: fmtNum(sum), u: t('unit.kcal') })}</div>` : null; })()}`)}
     <div class="hint">${t('ob.manual.hint')}</div>
     <button class="primary" style="width:100%;margin-top:14px" onClick=${save}>${t('common.save')}</button>
   <//>`;
@@ -271,7 +274,6 @@ export function MicroGoals() {
     setMsg(t('micro.done'));
   }
   const groups = [['carbs', 'food.group.carbs'], ['fats', 'food.group.fats'], ['vitamins', 'food.group.vitamins'], ['minerals', 'food.group.minerals'], ['other', 'food.group.other']];
-  const fmt = (v) => (v == null ? '—' : fmtNum(v, v < 10 ? 2 : 0));
   return html`<${Page} title=${t('micro.title')} back="/more/goal" backLabel=${t('goal.title')}>
     <div class="hint" style="margin:-6px 4px 12px">${t('micro.hint')}</div>
     ${!p.sex || !p.birthDate ? html`<button style="width:100%;margin-bottom:12px" onClick=${() => navigate('/more/profile')}>${t('food.nut.toProfile')}</button>` : own.length ? html`<button style="width:100%;margin-bottom:12px" onClick=${reset}>${t('micro.resetAll')}</button>` : null}
@@ -280,10 +282,17 @@ export function MicroGoals() {
       const v = goals[x.key];
       return html`<button class="lrow" onClick=${() => setEdit(x)}>
         <span class="ltext"><span class="ll">${nutrientLabel(x.key)}${v && v.auto === false ? ' ✎' : ''}</span>
-          <span class="ls">${v ? t('micro.row', { min: fmt(v.min), target: fmt(v.target), max: fmt(v.max), u: unitLabel(x.unit) }) : t('micro.notSet')}</span></span></button>`;
+          <span class="ls">${microRow(v, x) || t('micro.notSet')}</span></span></button>`;
     })}</div>`)}
     <${MicroSheet} item=${edit} goal=${edit && goals[edit.key]} onClose=${() => setEdit(null)}/>
   <//>`;
+}
+
+/* «мин 30 · цель 38 г»: только то, что задано */
+function microRow(v, x) {
+  if (!v) return '';
+  const parts = [['micro.r.min', v.min], ['micro.r.target', v.target], ['micro.r.max', v.max]].filter(([, n]) => n != null).map(([k, n]) => t(k, { v: fmtNum(n, n < 10 ? 2 : 0) }));
+  return parts.length ? parts.join(' · ') + ' ' + unitLabel(x.unit) : '';
 }
 
 function MicroSheet({ item, goal, onClose }) {

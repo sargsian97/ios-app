@@ -8,6 +8,7 @@ import { toDisplay, fromDisplay, unitKey } from '../../domain/units.js';
 import { startingEstimate, targetDate, planTargets, dayTargetDocs, microGoalDocs } from '../../domain/program.js';
 import { microGoals, GOAL_RATES, GOAL_RATE_DEFAULT, ageOn } from '../../domain/calc/index.js';
 import { useWeight } from './body/body.js';
+import { useEnergy } from '../food/parts.js';
 import { Opt, DietOptions, ProteinOptions } from './program-options.js';
 import { validDate } from '../../data/schema.js';
 const WARN = { floored: 'ob.warn.floored', limit_min: 'ob.warn.limit_min', limit_max: 'ob.warn.limit_max', protein_min: 'ob.warn.protein_min', protein_exceeds_kcal: 'ob.warn.protein_exceeds_kcal' };
@@ -33,6 +34,7 @@ export function Onboarding() {
   const profile = repos.profile.get(), dp = repos.dietProfile.get();
   const units = profile.units;
   const w = useWeight();
+  const energy = useEnergy();
   const goal0 = repos.goal.active(), prog0 = repos.macroProgram.active();
   const [step, setStep] = useState(0);
   const [err, setErr] = useState('');
@@ -146,8 +148,8 @@ export function Onboarding() {
     <${Segmented} label=${t('ob.athlete')} value=${a.athlete} onChange=${(v) => set({ athlete: v })} options=${[['amateur', t('ob.amateur')], ['pro', t('ob.pro')]]}/>`;
   if (s === 'estimate') body = html`<h1>${t('ob.estimate.title')}</h1>
     ${est ? html`<div class="card pad obest">
-      <div class="rl">${t('ob.estimate.tdee')}</div><div class="wh-v"><b>${fmtNum(est.tdee)}</b><small>${t('unit.kcal')}</small></div>
-      <div class="kv"><span>${t('ob.estimate.bmr', { m: methodLabel(est.bmr.method) })}</span><span>${fmtNum(est.bmr.kcal)}</span></div>
+      <div class="rl">${t('ob.estimate.tdee')}</div><div class="wh-v"><b>${energy.fmt(est.tdee)}</b><small>${energy.unit}</small></div>
+      <div class="kv"><span>${t('ob.estimate.bmr', { m: methodLabel(est.bmr.method) })}</span><span>${energy.fmt(est.bmr.kcal)}</span></div>
       <div class="kv"><span>${t('ob.estimate.factor')}</span><span>× ${fmtNum(est.factor, 2)}</span></div>
       <div class="hint">${methodWhy(est.bmr.method)}</div>
       <div class="hint">${t('ob.estimate.adapt')}</div>
@@ -178,10 +180,10 @@ export function Onboarding() {
       </div><div class="hint">${t('ob.manual.hint')}</div>`}`;
   if (s === 'summary') body = html`<h1>${t('ob.summary.title')}</h1>
     ${plan ? html`<div class="card pad">
-      <div class="rl">${t('ob.summary.kcal')}</div><div class="wh-v"><b>${fmtNum(plan.daily.kcal)}</b><small>${t('unit.kcal')}</small></div>
-      <div class="hint" style="margin-top:2px">${t('ob.summary.vs', { t: fmtNum(est.tdee) })}</div>
+      <div class="rl">${t('ob.summary.kcal')}</div><div class="wh-v"><b>${energy.fmt(plan.daily.kcal)}</b><small>${energy.unit}</small></div>
+      <div class="hint" style="margin-top:2px">${t('ob.summary.vs', { t: energy.fmt(est.tdee), u: energy.unit })}</div>
       <table class="ttab"><thead><tr><th></th><th>${t('food.goal')}</th><th>${t('food.macro.p')}</th><th>${t('food.macro.f')}</th><th>${t('food.macro.c')}</th></tr></thead>
-        <tbody>${plan.days.map((d) => html`<tr><td>${t(WD[d.weekday])}</td><td>${fmtNum(d.kcal)}</td><td>${fmtNum(d.protein)}</td><td>${fmtNum(d.fat)}</td><td>${fmtNum(d.carbs)}</td></tr>`)}</tbody></table>
+        <tbody>${plan.days.map((d) => html`<tr><td>${t(WD[d.weekday])}</td><td>${energy.fmt(d.kcal)}</td><td>${fmtNum(d.protein)}</td><td>${fmtNum(d.fat)}</td><td>${fmtNum(d.carbs)}</td></tr>`)}</tbody></table>
       ${plan.warnings.map((wn) => html`<div class="hint warn">${warnLabel(wn)}</div>`)}
     </div>` : html`<div class="banner warnb">${t('ob.estimate.need')}</div>`}
     <div class="card pad disclaimer"><b>${t('ob.disclaimer.title')}</b><p>${t('ob.disclaimer.text')}</p>

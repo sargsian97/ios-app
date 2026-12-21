@@ -19,6 +19,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: SC, locale: 'ru-RU' });
 await ctx.addInitScript(() => { window.JOURNAL_DEBUG = true; });
 const p = await ctx.newPage();
+p.setDefaultTimeout(8000);
 const errs = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
@@ -97,17 +98,23 @@ check('график талии', /Талия/.test(await p.locator('.ch-title').
 await p.getByRole('button', { name: 'К весу' }).click(); await wait(200);
 
 /* цель и прогноз */
-await p.getByRole('button', { name: 'Задать цель по весу' }).click(); await wait(400);
-await p.locator('.sheet .bigin').fill('75');
-await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(500);
+await p.locator('.whero .linkish', { hasText: 'Цель' }).click(); await wait(400);
+check('цель из «Тела» открывает экран цели — редактор один', (await p.evaluate(() => location.hash)) === '#/more/goal');
+/* сама цель задаётся мастером (его проверяет goal.e2e.mjs), здесь — сразу в базу */
+await p.evaluate(() => { const d = new Date(); return window.__ctx.repos.goal.create({ type: 'lose', targetWeightKg: 75, startWeightKg: 80, ratePctPerWeek: 0.5, status: 'active', startDate: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }); });
 check('цель сохранена', (await idbList('goals')).some((g) => g.targetWeightKg === 75 && g.status === 'active'));
+await go('#/body');
 check('прогноз или пояснение', await p.locator('.banner.forecast').count() === 1);
 check('линия цели на графике', await p.locator('.ch-goal').count() === 1);
 
-/* шаги → новая модель */
-await p.locator('.card', { hasText: 'Шаги' }).locator('input').fill('11500');
-await p.locator('.card', { hasText: 'Шаги' }).locator('input').blur();
-await wait(500);
+/* шаги живут в «Тренировке», в «Теле» их нет */
+check('в «Теле» нет шагов', !/Шаги/.test(await p.locator('.wrap').innerText()));
+await go('#/train');
+await p.locator('.stepsc').click(); await wait(400);
+await p.locator('.sheet .bigin').fill('11500');
+await p.locator('.sheet').getByRole('button', { name: 'Сохранить' }).click(); await wait(500);
+check('карточка шагов показывает число', /11\s?500/.test(await p.locator('.stepsc').innerText()));
+await go('#/body');
 check('шаги записаны в stepsEntries', (await idbList('stepsEntries')).some((d) => d.steps === 11500));
 await shot('04-after');
 

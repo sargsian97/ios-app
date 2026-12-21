@@ -46,6 +46,7 @@ const srv = await serve(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: SC, locale: 'ru-RU' });
 const p = await ctx.newPage();
+p.setDefaultTimeout(8000);
 const errs = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 p.on('pageerror', (e) => { errs.push('pageerror: ' + e.message); console.log('PAGEERROR', e.message); });
@@ -69,12 +70,11 @@ await p.click('.modal .primary');
 await p.waitForLoadState('load');
 await wait(1800);
 
-check('баннер чек-ина на обзоре', await p.locator('.cibanner').count() === 1);
+check('напоминание о чек-ине на обзоре — одно', await p.locator('.remind', { hasText: 'чек-ин' }).count() === 1 && await p.locator('.banner.bk').count() === 0);
 check('сегодня: карточка недели с барами по дням', await p.locator('.nw-bars i').count() === 7 && await p.locator('.wk-weekn').count() >= 1);
 await p.goto('http://localhost:' + PORT + '/#/more/expenditure'); await wait(800);
 check('расход: энергобаланс за 30 дней — столбики и цель', await p.locator('.chart rect.ch-b').count() > 10 && await p.locator('.chart polyline.dash').count() === 1);
 await p.goto('http://localhost:' + PORT + '/#/'); await wait(600);
-check('обзор: кнопка «пропустить неделю» у чек-ина', await p.locator('.cibanner button', { hasText: 'Пропустить неделю' }).count() === 1);
 await shot('01-dashboard');
 
 /* расход */
@@ -94,6 +94,7 @@ check('снимок расхода за сегодня сохранён', (await
 await go('#/checkin');
 check('на чек-ине нет нижней панели', await p.locator('.tabs').count() === 0);
 check('введение', /Как работает чек-ин/.test(await p.locator('h1').innerText()));
+check('неделю можно пропустить с первого шага', await p.locator('.obskip', { hasText: 'Пропустить эту неделю' }).count() === 1);
 await p.locator('.obnext').click(); await wait(300);
 check('взвешивание', /Вес за неделю/.test(await p.locator('h1').innerText()));
 await shot('03-weigh', false);
@@ -118,7 +119,7 @@ check('новые цели с сегодняшнего дня', dts.filter((d) =
 check('введение больше не покажется', (await idbList('checkInModules')).some((m) => m.id === 'intro' && m.seen));
 check('после чек-ина — экран цели', (await p.evaluate(() => location.hash)) === '#/more/goal');
 await go('');
-check('баннер чек-ина исчез', await p.locator('.cibanner').count() === 0);
+check('напоминание о чек-ине исчезло', await p.locator('.remind', { hasText: 'чек-ин' }).count() === 0);
 
 await go('#/more/checkin-settings');
 check('настройки чек-ина: история', /расход/.test(await p.locator('.wrap').innerText()));

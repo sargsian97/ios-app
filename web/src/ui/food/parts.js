@@ -1,7 +1,7 @@
 /* Общие детали экранов питания: даты, числа, строки записей, свайп-строка, бюджет дня. */
 import { html, useApp, useRef, todayYmd } from '../core.js';
 import { Icon } from '../icons.js';
-import { t, fmtNum, fmtDate } from '../../i18n/index.js';
+import { t, fmtNum, fmtSigned, fmtDate } from '../../i18n/index.js';
 import { toDisplay, unitKey } from '../../domain/units.js';
 import { addDays } from '../../data/journal.js';
 import { baseUnit, servingUnit, usableServings } from '../../domain/nutrition.js';
@@ -19,7 +19,9 @@ export function useEnergy() {
   return {
     units,
     unit: t(unitKey('energy', units)),
-    fmt: (kcal) => fmtNum(toDisplay('energy', kcal || 0, units))
+    num: (kcal) => Math.round(toDisplay('energy', kcal || 0, units)),
+    fmt: (kcal) => fmtNum(toDisplay('energy', kcal || 0, units)),
+    signed: (kcal) => fmtSigned(toDisplay('energy', kcal || 0, units))
   };
 }
 
@@ -56,8 +58,9 @@ export function DateNav({ date, onChange }) {
 
 /* Короткая строка БЖУ и клетчатки записи; клетчатка — только когда она известна (у части продуктов её нет в базе) */
 export function macroLine(n) {
-  const s = t('food.macroLine', { p: fmtNum(n.protein || 0, 1), f: fmtNum(n.fat || 0, 1), c: fmtNum(n.carbs || 0, 1) });
-  return n.fiber != null ? s + ' · ' + t('food.fibShort', { v: fmtNum(n.fiber, 1) }) : s;
+  const v = (x) => fmtNum(x || 0, x >= 10 ? 0 : 1); /* десятые важны только у малых чисел */
+  const s = t('food.macroLine', { p: v(n.protein), f: v(n.fat), c: v(n.carbs) });
+  return n.fiber != null ? s + ' · ' + t('food.fibShort', { v: v(n.fiber) }) : s;
 }
 
 /* «г», «мл» или «шт» */

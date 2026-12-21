@@ -57,10 +57,10 @@ export function Photos() {
   return html`<${Page} title=${t('body.photos')} back="/body" backLabel=${t('body.title')}
       right=${html`<button class="small" onClick=${() => setAdd(true)}>${t('body.photos.add')}</button>`}>
     <${Segmented} value=${pose} onChange=${setPose} options=${[['all', t('body.pose.all')], ['front', t('body.pose.front')], ['side', t('body.pose.side')], ['back', t('body.pose.back')]]}/>
-    <div class="row" style="justify-content:space-between;margin:12px 4px">
+    ${all.length ? html`<div class="row" style="justify-content:space-between;margin:12px 4px">
       <span class="hint" style="margin:0">${comparing ? t('body.photos.pickTwo', { n: compare.length }) : t('body.photos.count', { count: all.length })}</span>
       ${all.length > 1 ? html`<button class="small" onClick=${() => { setComparing(!comparing); setCompare([]); }}>${comparing ? t('common.cancel') : t('body.photos.compare')}</button>` : null}
-    </div>
+    </div>` : null}
     ${comparing && compare.length === 2 ? html`<div class="card pad compare">
       ${compare.slice().sort((a, b) => a.date.localeCompare(b.date)).map((p) => html`<div><${BlobImg} id=${p.blobId} alt=${fmtDate(p.date)}/><b>${fmtDate(p.date)}</b>${p.weightKg ? html`<span>${fmtNum(toDisplay('weight', p.weightKg, units), 1)} ${t(unitKey('weight', units))}</span>` : null}</div>`)}
     </div>` : null}

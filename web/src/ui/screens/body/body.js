@@ -156,7 +156,7 @@ export function Body({ route }) {
         </button>`)}
       </div>
       <div class="bm-more">${extra.map((k) => { const v = tileVal(k); const isFat = k === 'bodyFatPct';
-        return html`<button class=${'chip' + (metric === k ? ' on' : '')} onClick=${() => setMetric(metric === k ? 'weight' : k)}>${measureLabel(k)}${v ? ' · ' + (isFat ? fmtNum(v.value, 1) + ' %' : dl(v.value) + ' ' + lu) : ''}</button>`; })}</div>
+        return html`<button class=${'chip' + (metric === k ? ' on' : '')} onClick=${() => setMetric(metric === k ? 'weight' : k)}><span>${measureLabel(k)}</span><b>${v ? (isFat ? fmtNum(v.value, 1) + ' %' : dl(v.value)) : '—'}</b></button>`; })}</div>
       <div class="bm-foot">${lastFull ? t('body.lastFull', { d: fmtDate(lastFull, 'dm') }) : t('body.noData')}</div>
     </section>
 

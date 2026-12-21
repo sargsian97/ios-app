@@ -18,20 +18,24 @@ export function BodyHistory() {
   repos.bodyEntry.list().forEach((b) => { (days[b.date] = days[b.date] || { scale: [], body: null }).body = b; });
   const dates = Object.keys(days).sort().reverse();
   const wu = t(unitKey('weight', units)), lu = t(unitKey('length', units));
+  const months = [];
+  dates.slice(0, limit).forEach((d) => { const m = d.slice(0, 7); let g = months[months.length - 1]; if (!g || g.m !== m) months.push(g = { m, days: [] }); g.days.push(d); });
+  const weighRow = (d, s) => html`<button class="lrow" onClick=${() => setSheet({ kind: 'weigh', entry: s })}>
+    <span class="lico" style="--cc:var(--k-body)"><${Icon} name="scale"/></span>
+    <span class="ltext"><span class="ll">${fmtDate(d, 'wday')}</span><span class="ls">${[s.time, s.bodyFatPct != null ? t('body.fatShort', { v: fmtNum(s.bodyFatPct, 1) }) : null, s.source === 'legacy' ? t('food.src.legacy') : null].filter(Boolean).join(' · ') || t('body.weighing')}</span></span>
+    <span class="lv"><b>${fmtNum(toDisplay('weight', s.weightKg, units), 2)}</b> ${wu}</span></button>`;
+  const measureRow = (d, b) => {
+    const keys = Object.keys(b.measurements).filter((k) => b.measurements[k] != null);
+    const head = keys.slice(0, 3).map((k) => measureLabel(k) + ' ' + fmtNum(toDisplay('length', b.measurements[k], units), 1)).join(' · ');
+    return html`<button class="lrow" onClick=${() => setSheet({ kind: 'measure', date: d })}>
+      <span class="lico" style="--cc:var(--k-cal)"><${Icon} name="ruler"/></span>
+      <span class="ltext"><span class="ll">${fmtDate(d, 'wday')}</span><span class="ls">${head ? head + ' ' + lu + (keys.length > 3 ? ' · ' + t('body.moreN', { n: keys.length - 3 }) : '') : b.bodyFatPct != null ? t('body.fatShort', { v: fmtNum(b.bodyFatPct, 1) }) : t('body.measures')}</span></span>
+      <span class="lv">${t('body.measuresN', { count: keys.length })}</span></button>`;
+  };
   return html`<${Page} title=${t('body.history')} back="/body" backLabel=${t('body.title')}>
-    ${dates.length ? dates.slice(0, limit).map((d) => {
-      const x = days[d];
-      return html`<div class="ltitle">${fmtDate(d, 'full')}</div><div class="list">
-        ${x.scale.sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((s) => html`<button class="lrow" onClick=${() => setSheet({ kind: 'weigh', entry: s })}>
-          <span class="lico" style="--cc:var(--k-body)"><${Icon} name="scale"/></span>
-          <span class="ltext"><span class="ll">${fmtNum(toDisplay('weight', s.weightKg, units), 2)} ${wu}</span><span class="ls">${[s.time, s.bodyFatPct != null ? fmtNum(s.bodyFatPct, 1) + ' %' : null, s.source === 'legacy' ? t('food.src.legacy') : null].filter(Boolean).join(' · ') || t('body.weighing')}</span></span>
-          <${Icon} name="right" cls="chev"/></button>`)}
-        ${x.body ? html`<button class="lrow" onClick=${() => setSheet({ kind: 'measure', date: d })}>
-          <span class="lico" style="--cc:#14B8A6"><${Icon} name="ruler"/></span>
-          <span class="ltext"><span class="ll">${t('body.measures')}</span><span class="ls">${Object.keys(x.body.measurements).filter((k) => x.body.measurements[k] != null).map((k) => measureLabel(k) + ' ' + fmtNum(toDisplay('length', x.body.measurements[k], units), 1)).concat(x.body.bodyFatPct != null ? [t('body.m.bodyFatPct') + ' ' + fmtNum(x.body.bodyFatPct, 1) + ' %'] : []).join(' · ')} ${lu}</span></span>
-          <${Icon} name="right" cls="chev"/></button>` : null}
-      </div>`;
-    }) : html`<div class="card pad empty">${t('body.noWeight')}</div>`}
+    ${months.length ? months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')}</div>
+      <div class="list">${g.days.map((d) => html`${days[d].scale.sort((a, b) => (b.time || '').localeCompare(a.time || '')).map((s) => weighRow(d, s))}${days[d].body ? measureRow(d, days[d].body) : null}`)}</div>`)
+      : html`<div class="card pad empty">${t('body.noWeight')}</div>`}
     ${dates.length > limit ? html`<button style="width:100%" onClick=${() => setLimit(limit + 40)}>${t('body.more')}</button>` : null}
     <${WeighSheet} open=${sheet && sheet.kind === 'weigh'} entry=${sheet && sheet.entry} onClose=${() => setSheet(null)}/>
     <${MeasureSheet} open=${sheet && sheet.kind === 'measure'} date=${sheet && sheet.date} onClose=${() => setSheet(null)}/>

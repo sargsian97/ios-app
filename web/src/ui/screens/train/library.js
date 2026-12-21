@@ -105,7 +105,7 @@ export function ExerciseCard({ route }) {
 
     <h3 class="th-h3">${t('train.ex.records')}</h3>
     ${recs.length ? html`<div class="exrecs">${recs.map(([k, v], i) => { const [n, u] = split(fmtRecord(k, v, units)); return html`<div class=${i ? 'exrec' : 'exrec gold'}>
-      <${Icon} name=${i ? 'target' : 'bolt'}/><b>${n}</b><small>${u ? u + ' · ' : ''}${recordLabel(k)}</small></div>`; })}</div>`
+      <${Icon} name=${i ? 'target' : 'bolt'}/><b>${n}${u ? html`<em>${u}</em>` : null}</b><small>${recordLabel(k)}</small></div>`; })}</div>`
       : html`<div class="card pad"><div class="hint" style="margin:0">${t('train.ex.noHistory')}</div></div>`}
     ${h.rows.length ? html`<h3 class="th-h3">${t('train.ex.history')}</h3><div class="list exhist">${h.rows.slice(0, 12).map(({ w, e: x }) => { const vol = bests(x.sets).volume; return html`<button class="lrow" type="button" onClick=${() => navigate('/train/log/' + w.id)}>
       <span class="ltext"><span class="ll">${fmtDate(w.date, 'long')}</span><span class="ls">${x.sets.filter((s) => s.type !== 'warmup').map((s) => fmtSet(s, units, { cardio: !!x.cardio })).join(' · ')}</span></span>

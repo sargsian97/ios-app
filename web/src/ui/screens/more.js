@@ -70,7 +70,8 @@ export function useStorageInfo() {
   }, []);
   return info;
 }
-const mb = (b) => fmtNum(Math.round(b / 1048576 * 10) / 10, 1);
+/* 0,8 МБ, 10 ГБ */
+const size = (b) => (b >= 1073741824 ? t('about.gb', { v: fmtNum(Math.round(b / 1073741824)) }) : t('about.mb', { v: fmtNum(b / 1048576, b < 104857600 ? 1 : 0) }));
 
 export function About() {
   const info = useStorageInfo();
@@ -78,7 +79,7 @@ export function About() {
     <div class="card pad">
       <p class="about-p">${t('about.text')}</p>
       <div class="kv"><span>${t('about.version')}</span><span>${APP_VERSION}</span></div>
-      <div class="kv"><span>${t('about.storage')}</span><span>${info && info.usage != null ? t('about.storage.used', { u: mb(info.usage), q: mb(info.quota) }) : t('about.storage.v')}</span></div>
+      <div class="kv"><span>${t('about.storage')}</span><span>${info && info.usage != null ? t('about.storage.used', { u: size(info.usage), q: size(info.quota) }) : t('about.storage.v')}</span></div>
       ${info && info.persisted != null ? html`<div class="kv"><span>${t('about.persist')}</span><span>${info.persisted ? t('about.persist.yes') : t('about.persist.no')}</span></div>` : null}
     </div>
     <div class="ltitle">${t('about.sources')}</div>

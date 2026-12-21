@@ -90,6 +90,9 @@ export function FoodAdd({ route }) {
   const inputRef = useRef(null);
   /* k=1 — пришли с кнопки: поднимаем клавиатуру (на iOS это работает только через keyboardSoon в жесте) */
   useEffect(() => { if (route.query.k) takeKeyboard(inputRef.current); }, []);
+  /* тот же экран открыли с другим приёмом, временем или днём — подставляем новые */
+  useEffect(() => { setMeal(meal0); setTime(route.query.t || mealDefaultTime(meal0, now)); }, [route.query.m, route.query.t, date]);
+  useEffect(() => { setDone([]); }, [date]);
   /* ?open=quick|photo|scan и ?tab= применяются и когда экран уже открыт, потом убираются из адреса */
   useEffect(() => {
     const o = route.query.open;

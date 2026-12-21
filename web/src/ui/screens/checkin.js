@@ -3,7 +3,7 @@
 import { html, useApp, useData, useState, useMemo, navigate, todayYmd } from '../core.js';
 import { Card, Field, Toggle, Page, List, Segmented } from '../kit.js';
 import { Icon } from '../icons.js';
-import { t, fmtNum, fmtFix, fmtSigned, fmtDate } from '../../i18n/index.js';
+import { t, fmtNum, fmtFix, fmtDate } from '../../i18n/index.js';
 import { toDisplay, fromDisplay, unitKey } from '../../domain/units.js';
 import { checkinDue, checkinModules } from '../../domain/checkin.js';
 import { buildDays } from '../../domain/expenditure.js';
@@ -13,6 +13,7 @@ import { CHECKIN_MODULES } from '../../data/models/nutrition.js';
 import { computeExpenditure } from '../food/expenditure.js';
 import { activeTargets, writeTargets, leanMassFor } from './goal.js';
 import { useWeight } from './body/body.js';
+import { useEnergy } from '../food/parts.js';
 
 const WD = ['wd.0', 'wd.1', 'wd.2', 'wd.3', 'wd.4', 'wd.5', 'wd.6'];
 const MOD_T = { intro: 'ci.m.intro', weighin: 'ci.m.weighin', partial: 'ci.m.partial', fasting: 'ci.m.fasting', break: 'ci.m.break', program: 'ci.m.program', notices: 'ci.m.notices' };
@@ -43,6 +44,7 @@ export function Checkin() {
   const today = todayYmd();
   const units = repos.profile.get().units;
   const wu = t(unitKey('weight', units));
+  const energy = useEnergy();
   const w = useWeight();
   const program = repos.macroProgram.active(), goal = repos.goal.active();
   const statuses = repos.moduleStatus.list().reduce((m, s) => { m[s.id] = s; return m; }, {});
@@ -122,21 +124,21 @@ export function Checkin() {
     </div>
     ${m.stale ? html`<p class="hint">${t('ci.weigh.stale')}</p><${Field} label=${t('body.weightIn', { u: wu })}><input class="bigin" inputmode="decimal" value=${weigh} onInput=${(e) => setWeigh(e.currentTarget.value)}/><//>` : html`<p class="hint">${t('ci.weigh.ok', { d: fmtDate(m.lastWeigh) })}</p>`}`;
   else if (m.id === 'partial') body = html`<h1>${t('ci.partial.title')}</h1><p class="hint">${t('ci.partial.text', { p: Math.round(CHECKIN_PARTIAL_SHARE * 100) })}</p>
-    <div class="list">${m.dates.map((d) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(d, 'long')}</span><span class="ls">${fmtNum(kcalOf(d))} ${t('unit.kcal')}</span></span>
+    <div class="list">${m.dates.map((d) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(d, 'long')}</span><span class="ls">${energy.fmt(kcalOf(d))} ${energy.unit}</span></span>
       <button type="button" role="switch" aria-checked=${partial.has(d)} aria-label=${t('food.flag.partial')} class=${'sw' + (partial.has(d) ? ' on' : '')} onClick=${() => { const s = new Set(partial); if (s.has(d)) s.delete(d); else s.add(d); setPartial(s); }}><i></i></button></div>`)}</div>
     <div class="hint">${t('ci.partial.hint')}</div>`;
   else if (m.id === 'fasting') body = html`<h1>${t('ci.fasting.title')}</h1><p class="hint">${t('ci.fasting.text')}</p>
-    <div class="list">${m.dates.map((d) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(d, 'long')}</span><span class="ls">${fasting.has(d) ? t('ci.fasting.yes') : t('ci.fasting.no')}</span></span>
+    <div class="list">${m.dates.map((d) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(d, 'long')}</span><span class="ls">${fasting.has(d) ? t('ci.fasting.yes', { u: energy.unit }) : t('ci.fasting.no')}</span></span>
       <button type="button" role="switch" aria-checked=${fasting.has(d)} aria-label=${t('food.flag.fasting')} class=${'sw' + (fasting.has(d) ? ' on' : '')} onClick=${() => { const s = new Set(fasting); if (s.has(d)) s.delete(d); else s.add(d); setFasting(s); }}><i></i></button></div>`)}</div>`;
   else if (m.id === 'break') body = html`<h1>${t('ci.break.title')}</h1><p class="ob-p">${t('ci.break.text', { count: m.days })}</p>`;
   else if (m.id === 'program') body = html`<h1>${t('ci.program.title')}</h1>
     <div class="card pad">
-      <div class="kv"><span>${t('ci.program.tdee')}</span><span>${ex && ex.current ? fmtNum(ex.current.tdee) + ' ' + t('unit.kcal') : '—'}</span></div>
+      <div class="kv"><span>${t('ci.program.tdee')}</span><span>${ex && ex.current ? energy.fmt(ex.current.tdee) + ' ' + energy.unit : '—'}</span></div>
       <div class="kv"><span>${t('ci.weigh.week')}</span><span>${weekChange == null ? '—' : (weekChange > 0 ? '+' : weekChange < 0 ? '−' : '') + fmtNum(Math.abs(toDisplay('weight', weekChange, units)), 2) + ' ' + wu}</span></div>
       ${goal ? html`<div class="kv"><span>${t('ci.program.goal')}</span><span>${goal.type === 'maintain' ? t('goal.maintain') : fmtNum(goal.ratePctPerWeek || 0, 2) + ' % / ' + t('ci.week')}</span></div>` : null}
       ${after ? html`<table class="ttab"><thead><tr><th></th><th>${t('ci.before')}</th><th>${t('ci.after')}</th><th>${t('food.macro.p')}</th><th>${t('food.macro.f')}</th><th>${t('food.macro.c')}</th></tr></thead>
-        <tbody>${after.days.map((d, i) => html`<tr><td>${t(WD[i])}</td><td>${before[i] ? fmtNum(before[i].kcal) : '—'}</td><td><b>${fmtNum(d.kcal)}</b></td><td>${fmtNum(d.protein)}</td><td>${fmtNum(d.fat)}</td><td>${fmtNum(d.carbs)}</td></tr>`)}</tbody></table>
-        <p class="hint">${explain(before, after, ex && ex.current ? Math.round(ex.current.tdee) : null, goal)}</p>` : html`<p class="hint">${reason ? t({ manual: 'ci.program.manual', hold: 'ci.program.hold', initial: 'ci.program.initial' }[reason]) : t('ci.program.noData')}</p>`}
+        <tbody>${after.days.map((d, i) => html`<tr><td>${t(WD[i])}</td><td>${before[i] ? energy.fmt(before[i].kcal) : '—'}</td><td><b>${energy.fmt(d.kcal)}</b></td><td>${fmtNum(d.protein)}</td><td>${fmtNum(d.fat)}</td><td>${fmtNum(d.carbs)}</td></tr>`)}</tbody></table>
+        <p class="hint">${explain(before, after, ex && ex.current ? Math.round(ex.current.tdee) : null, goal, energy)}</p>` : html`<p class="hint">${reason ? t({ manual: 'ci.program.manual', hold: 'ci.program.hold', initial: 'ci.program.initial' }[reason]) : t('ci.program.noData')}</p>`}
     </div>
     ${after ? html`<${Toggle} on=${apply} onChange=${setApply} label=${t('ci.program.apply')} hint=${t('ci.program.applyHint')}/>` : null}`;
 
@@ -152,19 +154,20 @@ export function Checkin() {
 }
 
 /* Пояснение: из чего сложились новые калории и чем отличаются от прежних */
-function explain(before, after, tdee, goal) {
+function explain(before, after, tdee, goal, energy) {
+  const u = energy.unit;
   const k = after.daily.kcal;
   const parts = [];
   if (tdee) {
     const gap = tdee - k;
-    if (goal && goal.type === 'maintain' || Math.abs(gap) < 20) parts.push(t('ci.program.fMaintain', { t: fmtNum(tdee), k: fmtNum(k) }));
-    else parts.push(gap > 0 ? t('ci.program.fDeficit', { t: fmtNum(tdee), d: fmtNum(gap), k: fmtNum(k) }) : t('ci.program.fSurplus', { t: fmtNum(tdee), d: fmtNum(-gap), k: fmtNum(k) }));
+    if (goal && goal.type === 'maintain' || Math.abs(gap) < 20) parts.push(t('ci.program.fMaintain', { t: energy.fmt(tdee), k: energy.fmt(k), u }));
+    else parts.push(gap > 0 ? t('ci.program.fDeficit', { t: energy.fmt(tdee), d: energy.fmt(gap), k: energy.fmt(k), u }) : t('ci.program.fSurplus', { t: energy.fmt(tdee), d: energy.fmt(-gap), k: energy.fmt(k), u }));
   }
   if (after.daily.floored) parts.push(t('ob.warn.floored'));
   const b = before.filter(Boolean);
   if (b.length) {
     const avgB = Math.round(b.reduce((a, d) => a + d.kcal, 0) / b.length);
-    parts.push(Math.abs(k - avgB) < 20 ? t('ci.program.same') : t('ci.program.vsBefore', { d: fmtSigned(k - avgB) }));
+    parts.push(Math.abs(k - avgB) < 20 ? t('ci.program.same') : t('ci.program.vsBefore', { d: energy.signed(k - avgB), u }));
   }
   return parts.join(' ');
 }
@@ -172,6 +175,7 @@ function explain(before, after, tdee, goal) {
 export function CheckinSettings() {
   const { repos, store } = useApp();
   useData(['dietProfile', 'checkInModules', 'checkIns', 'macroPrograms']);
+  const energy = useEnergy();
   const dp = repos.dietProfile.get();
   const st = repos.moduleStatus.list().reduce((m, s) => { m[s.id] = s; return m; }, {});
   const s = checkinState(repos);
@@ -187,6 +191,6 @@ export function CheckinSettings() {
       ${CHECKIN_MODULES.filter((id) => id !== 'notices').map((id) => html`<div style="margin-bottom:12px"><${Toggle} on=${!st[id] || st[id].enabled !== false} onChange=${(v) => setMod(id, v)} label=${t(MOD_T[id])}/></div>`)}
     <//>
     ${history.length ? html`<${List} title=${t('ci.history')}>${history.map((c) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(c.date, 'full')}</span>
-      <span class="ls">${c.tdeeAfter ? t('ci.hist.tdee', { k: fmtNum(c.tdeeAfter) }) : ''}${c.targetsAfter && c.targetsAfter.kcal ? ' · ' + t('ci.hist.kcal', { k: fmtNum(c.targetsAfter.kcal) }) : ''}</span></span></div>`)}<//>` : null}
+      <span class="ls">${c.tdeeAfter ? t('ci.hist.tdee', { k: energy.fmt(c.tdeeAfter), u: energy.unit }) : ''}${c.targetsAfter && c.targetsAfter.kcal ? ' · ' + t('ci.hist.kcal', { k: energy.fmt(c.targetsAfter.kcal), u: energy.unit }) : ''}</span></span></div>`)}<//>` : null}
   <//>`;
 }

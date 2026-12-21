@@ -1,7 +1,7 @@
 /* Расход энергии: адаптивная оценка по весу и питанию, статус, график, средние за период, настройки. */
 import { html, useApp, useData, useState, todayYmd } from '../core.js';
 import { Page, Card, Segmented, Toggle, Field } from '../kit.js';
-import { t, fmtNum, fmtSigned, fmtDate } from '../../i18n/index.js';
+import { t, fmtNum, fmtDate } from '../../i18n/index.js';
 import { DateChart } from '../chart.js';
 import { useExpenditure } from '../food/expenditure.js';
 import { periodAverages } from '../../domain/expenditure.js';
@@ -9,6 +9,7 @@ import { addDays, TDEE_FIRST_UPDATE_DAY, TDEE_HOLD_NO_WEIGHIN_DAYS, JOURNAL_DEFA
 import { dayBudget } from '../food/budget.js';
 import { NumIn } from '../train/inputs.js';
 import { EnergyBalance } from '../food/energy-balance.js';
+import { useEnergy } from '../food/parts.js';
 
 const STATUS = { initial: 'tdee.st.initial', ok: 'tdee.st.ok', hold: 'tdee.st.hold', fixed: 'tdee.st.fixed' };
 const REASON = { no_weighin: 'tdee.r.no_weighin', few_intake_days: 'tdee.r.few_intake_days', short_window: 'tdee.r.short_window' };
@@ -18,6 +19,7 @@ export function Expenditure() {
   const { repos } = app;
   useData(['dietProfile', 'expenditureSettings', 'scaleEntries', 'dayTargets']);
   const ex = useExpenditure();
+  const energy = useEnergy();
   const dp = repos.dietProfile.get();
   const today = todayYmd();
   const [period, setPeriod] = useState(30);
@@ -34,22 +36,22 @@ export function Expenditure() {
     ${!ex ? html`<div class="card pad welcome"><h2>${t('tdee.none.title')}</h2><p class="hint">${t('tdee.none.text')}</p></div>` : html`
     <div class="card pad whero">
       <div class="rl">${t('tdee.current')}</div>
-      <div class="wh-v"><b>${fmtNum(cur.tdee)}</b><small>${t('unit.kcal')}</small></div>
+      <div class="wh-v"><b>${energy.fmt(cur.tdee)}</b><small>${energy.unit}</small></div>
       <div class=${'tstatus st-' + cur.status}>${t(STATUS[cur.status])}${cur.reason && REASON[cur.reason] ? ' · ' + t(REASON[cur.reason], { n: TDEE_HOLD_NO_WEIGHIN_DAYS }) : ''}</div>
-      <div class="hint">${cur.status === 'initial' ? t('tdee.initialHint', { n: TDEE_FIRST_UPDATE_DAY }) : t('tdee.since', { d: fmtDate(ex.start, 'full'), s: fmtNum(ex.startTdee || cur.tdee) })}</div>
+      <div class="hint">${cur.status === 'initial' ? t('tdee.initialHint', { n: TDEE_FIRST_UPDATE_DAY }) : t('tdee.since', { d: fmtDate(ex.start, 'full'), s: energy.fmt(ex.startTdee || cur.tdee), u: energy.unit })}</div>
     </div>
     <div class="pills" style="margin:0 0 10px">${[[14, 'body.p.14'], [30, 'body.p.30'], [90, 'body.p.90']].map(([p, l]) => html`<button class=${'pill' + (period === p ? ' on' : '')} onClick=${() => setPeriod(p)}>${t(l)}</button>`)}</div>
     <div class="card pad">
       <${DateChart} series=${[
-        { key: 'intake', label: t('tdee.intake'), kind: 'dots', color: 'var(--k-food)', points: intake.map((r) => ({ x: r.date, y: r.intake })) },
-        { key: 'tdee', label: t('tdee.series'), kind: 'line', color: 'var(--k-burn)', points: series.map((r) => ({ x: r.date, y: Math.round(r.tdee) })) }
-      ].concat(series.some((r) => r.status === 'hold') ? [{ key: 'hold', label: t('tdee.holdMark'), kind: 'squares', color: 'var(--muted)', points: series.filter((r) => r.status === 'hold').map((r) => ({ x: r.date, y: Math.round(r.tdee) })) }] : [])} digits=${0} unit=${t('unit.kcal')} ariaLabel=${t('tdee.chartAria')} empty=${t('body.chartEmpty')}/>
+        { key: 'intake', label: t('tdee.intake'), kind: 'dots', color: 'var(--k-food)', points: intake.map((r) => ({ x: r.date, y: energy.num(r.intake) })) },
+        { key: 'tdee', label: t('tdee.series'), kind: 'line', color: 'var(--k-burn)', points: series.map((r) => ({ x: r.date, y: energy.num(r.tdee) })) }
+      ].concat(series.some((r) => r.status === 'hold') ? [{ key: 'hold', label: t('tdee.holdMark'), kind: 'squares', color: 'var(--muted)', points: series.filter((r) => r.status === 'hold').map((r) => ({ x: r.date, y: energy.num(r.tdee) })) }] : [])} digits=${0} unit=${energy.unit} ariaLabel=${t('tdee.chartAria')} empty=${t('body.chartEmpty')}/>
     </div>
     <${Card} title=${t('tdee.balance')} icon="cal" color="var(--k-cal)">
-      ${[[t('tdee.week'), avg7], [t('tdee.period'), avgP]].map(([label, a]) => html`<div class="ltitle" style="margin:6px 0 4px">${label}</div>
-        ${a && a.days ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${fmtNum(a.intake)} ${t('unit.kcal')}</span></div>
-          <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${fmtNum(a.tdee)} ${t('unit.kcal')}</span></div>
-          <div class="kv tot"><span>${t('tdee.avgBalance')}</span><span>${fmtSigned(a.balance)} ${t('unit.kcal')}</span></div>
+      ${[[t('tdee.week'), avg7], [t('tdee.period'), avgP]].map(([label, a]) => html`<div class="ltitle tdee-p">${label}</div>
+        ${a && a.days ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${energy.fmt(a.intake)} ${energy.unit}</span></div>
+          <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${energy.fmt(a.tdee)} ${energy.unit}</span></div>
+          <div class="kv tot"><span>${t('tdee.avgBalance')}</span><span>${energy.signed(a.balance)} ${energy.unit}</span></div>
           <div class="hint">${t('tdee.daysCounted', { count: a.days })}</div>` : html`<div class="hint">${t('tdee.noDays')}</div>`}`)}
     <//>`}
     <${EnergyBalance} today=${today}/>

@@ -21,6 +21,7 @@ const srv = await serve(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: SC, locale: 'ru-RU' });
 const p = await ctx.newPage();
+p.setDefaultTimeout(8000);
 const errs = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
@@ -66,12 +67,12 @@ await p.locator('.tabs .tab', { hasText: 'Тренировка' }).click(); awai
 check('Тренировка: новый экран вкладки', await p.locator('.wk-today, .wk-active').count() === 1);
 
 /* разделы «Ещё» */
-const sub = [['История', '08-history'], ['Шаблоны тренировок', '09-templates'], ['Расход по журналу', '10-journal-settings'], ['Резервная копия', '10b-backup'], ['О приложении', '11-about']];
+const sub = [['История', '08-history'], ['Шаблоны тренировок', '09-templates'], ['Запасной расчёт цели', '10-journal-settings'], ['Резервная копия', '10b-backup'], ['О приложении', '11-about']];
 for (const [name, file] of sub) {
   await p.locator('.tabs .tab', { hasText: 'Ещё' }).click(); await wait(200);
   await p.locator('.lrow', { has: p.locator('.ll', { hasText: new RegExp('^' + name + '$') }) }).first().click(); await wait();
   await shot(file);
-  check('«Назад» есть: ' + name, await p.locator('.back').count() > 0 && (await p.locator('.wrap h1').first().innerText()).includes(name === 'Расход по журналу' ? 'Расход' : name));
+  check('«Назад» есть: ' + name, await p.locator('.back').count() > 0 && (await p.locator('.wrap h1').first().innerText()).includes(name));
   await p.locator('.back').first().click(); await wait(200);
   check('«Назад» вернул в «Ещё»: ' + name, (await p.evaluate(() => location.hash)) === '#/more');
 }

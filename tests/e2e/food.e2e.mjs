@@ -44,6 +44,7 @@ await ctx.route('**/api.anthropic.com/**', (route) => {
     body: JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: 'test', content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }) });
 });
 const p = await ctx.newPage();
+p.setDefaultTimeout(8000);
 const errs = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
@@ -122,7 +123,7 @@ check('у записи приём «ужин»', dinner && dinner.meal === 'd' &
 await go('#/food/add?d=2026-10-14&m=s&t=16:30');
 await p.locator('.lrow', { hasText: 'Овсянка' }).first().locator('.radd').click(); await wait(500);
 check('«+» записал овсянку прошлой порцией (50 г) в перекус', (await idbList('foodEntries')).some((e) => e.date === '2026-10-14' && e.time === '16:30' && e.meal === 's' && e.amount === 50));
-check('тост «Записано в Перекус»', /Записано в Перекус/.test(await p.locator('.toast').innerText()));
+check('тост «Записано в перекус» с порцией', /Записано в перекус[\s\S]*50 г/.test(await p.locator('.toast').innerText()));
 await shot('04b-quick-toast', false);
 await p.locator('.toast .small', { hasText: 'Отменить' }).click(); await wait(400);
 check('«Отменить» убрал запись', !(await idbList('foodEntries')).some((e) => e.date === '2026-10-14' && e.time === '16:30'));
@@ -156,7 +157,7 @@ await p.getByRole('radio', { name: 'Приёмы пищи' }).click(); await wai
 await go('#/food/add?d=2026-10-15&m=b&t=08:30');
 await p.fill('.searchbox input', 'гречк'); await wait(400);
 const basicRows = await p.locator('.results .lrow', { hasText: 'Гречка' }).allInnerTexts();
-check('базовые продукты: гречка варёная и сухая без интернета', basicRows.some((x) => /Гречка варёная/.test(x)) && basicRows.some((x) => /Гречка сухая/.test(x)) && /USDA/.test(basicRows[0]), basicRows);
+check('базовые продукты: гречка варёная и сухая без интернета', basicRows.some((x) => /Гречка варёная/.test(x)) && basicRows.some((x) => /Гречка сухая/.test(x)) && await p.locator('.ltitle', { hasText: 'Базовые продукты' }).count() === 1, basicRows);
 await p.fill('.searchbox input', 'matsun'); await wait(400);
 check('латиницей находится мацун', await p.locator('.results .lrow', { hasText: 'Мацун' }).count() === 1);
 await p.fill('.searchbox input', 'մածուն'); await wait(400);
@@ -172,7 +173,7 @@ const mats = (await idbList('foodEntries')).find((e) => e.date === '2026-10-15' 
 check('мацун записан 250 г в завтрак, продукт сохранён как базовый', mats && mats.amount === 250 && mats.meal === 'b' && (await idbList('foodItems')).some((f) => f.source === 'basic' && f.sourceId === 'matsun'), mats);
 await go('#/food/add?d=2026-10-15&m=b');
 await p.fill('.searchbox input', 'мацун'); await wait(400);
-check('сохранённый базовый продукт не дублируется в выдаче', await p.locator('.results .lrow', { hasText: 'Мацун' }).count() === 1 && await p.locator('.ltitle', { hasText: 'Базовые продукты' }).count() === 0);
+check('сохранённый базовый продукт не дублируется в выдаче', await p.locator('.lrow', { hasText: 'Мацун' }).count() === 1 && await p.locator('.ltitle', { hasText: 'Базовые продукты' }).count() === 0);
 
 /* Open Food Facts по Enter: местная выдача с синонимами, подпись о лицензии */
 await p.press('.searchbox input', 'Enter'); await wait(1200);
@@ -193,7 +194,7 @@ await p.locator('.results .lrow', { hasText: 'Домик в деревне' }).c
 check('у молока порция 200 мл', await p.locator('.chip', { hasText: '200 мл' }).count() > 0);
 await p.getByRole('button', { name: 'В тарелку' }).click(); await wait(300);
 /* «Быстро» без ключа Claude: значения вручную → «Сохранить» → карточка продукта → в тарелку */
-await p.locator('.aibtn.quick').click(); await wait(400);
+await p.locator('.aibtn', { hasText: 'Быстро' }).click(); await wait(400);
 check('«Быстро» без ключа: подсказка про ключ, кнопка настроек', /ключом Claude/.test(await p.locator('.sheet').innerText()) && await p.locator('.sheet .linkbtn', { hasText: 'Открыть настройки' }).count() === 1);
 await p.locator('.sheet input').first().fill('Тестовый перекус');
 await p.locator('.sheet .fld', { hasText: 'Калории' }).locator('input').fill('250');
@@ -218,7 +219,8 @@ const oat = (await idbList('foodEntries')).find((e) => e.date === '2026-10-14' &
 check('правка: 60 → 100 г овсянки, калории пропорционально (≈357)', oat && Math.abs(oat.nutrients.kcal - 356.67) < 0.1 && oat.amount === 100, oat && oat.nutrients);
 
 /* выделение и копирование на следующий день */
-await p.getByRole('button', { name: 'Выбрать' }).click(); await wait(200);
+await p.getByRole('button', { name: 'Действия' }).click(); await wait(400);
+await p.locator('.sheet .lrow', { hasText: 'Выбрать несколько' }).click(); await wait(300);
 await p.locator('.erow', { hasText: 'Куриная грудка' }).click();
 await shot('07-select', false);
 await p.locator('.selbar button', { hasText: 'Копировать' }).click(); await wait(400);
@@ -238,17 +240,17 @@ await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(
 check('ручной итог 2100 в баннере', /2\s?100/.test(await p.locator('.fbanner').innerText()));
 await shot('08-flags');
 
-/* свой продукт на порцию */
+/* свой продукт за 1 шт с известным весом */
 await go('#/food/new-food');
 await p.locator('input').first().fill('Тестовый батончик');
-await p.getByRole('radio', { name: 'На порцию' }).click();
-await p.locator('.fld', { hasText: 'Порция по этикетке' }).locator('input').fill('40');
+await p.getByRole('radio', { name: 'За 1 шт' }).click();
+await p.locator('.fld', { hasText: 'Вес 1 шт' }).locator('input').fill('40');
 await p.locator('.fld', { hasText: 'Калории' }).locator('input').fill('200');
 await p.locator('.fld', { hasText: 'Белки, г' }).first().locator('input').fill('10');
 await shot('09-editor');
 await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(500);
 const bar = (await idbList('foodItems')).find((f) => f.name === 'Тестовый батончик');
-check('свой продукт: 200 ккал на 40 г → 500 на 100 г, порция 40 г', bar && bar.nutrients.kcal === 500 && bar.servings[0].amount === 40, bar && bar.nutrients);
+check('свой продукт: 200 ккал за штуку 40 г → 500 на 100 г, порция 40 г', bar && bar.nutrients.kcal === 500 && bar.servings[0].amount === 40, bar && bar.nutrients);
 
 /* рецепт из двух продуктов */
 await go('#/food/recipe/new');
@@ -261,7 +263,7 @@ await p.locator('.sheet button.primary', { hasText: 'Добавить' }).click(
 await p.getByRole('button', { name: '+ Ингредиент' }).click(); await wait(400);
 await p.fill('.sheet .searchbox input', 'молоко'); await wait(500);
 await p.locator('.sheet .lrow', { hasText: 'Молоко' }).first().click(); await wait(400);
-await p.locator('.sheet .chip', { hasText: 'мл' }).first().click();
+await p.locator('.sheet .chip', { hasText: 'в мл' }).click();
 await p.locator('.sheet .stepper2 input').fill('200');
 await p.locator('.sheet button.primary', { hasText: 'Добавить' }).click(); await wait(400);
 await shot('10-recipe');
@@ -312,6 +314,21 @@ check('записано: 2500 г, 2875 ккал', (await idbList('foodEntries'))
 await go('#/food?d=2026-10-16');
 check('перебор по умолчанию не показывается', await p.locator('.fbanner .over, .fbanner .rover').count() === 0);
 await shot('11b-no-overage');
+
+/* поштучный продукт: вес неизвестен, считаем штуками */
+await p.evaluate(() => localStorage.removeItem('journal.apiKey'));
+await go('#/food/add?d=2026-10-17&m=l&open=quick');
+await p.locator('.sheet input').first().fill('Самса с сыром');
+await p.locator('.sheet').getByText('За 1 шт', { exact: true }).click(); await wait(200);
+await p.locator('.sheet .fld', { hasText: 'Калории' }).locator('input').fill('320');
+await p.locator('.sheet .fld', { hasText: 'Клетчатка' }).locator('input').fill('1,5');
+await p.locator('.sheet button.primary', { hasText: 'Сохранить' }).click(); await wait(600);
+await p.locator('.sheet .stepper2 input').fill('2');
+await p.locator('.sheet button.primary').first().click(); await wait(700);
+const piece = (await idbList('foodEntries')).find((e) => e.date === '2026-10-17' && e.name === 'Самса с сыром');
+check('поштучно: 2 шт = 640 ккал и 3 г клетчатки, без граммов', piece && piece.unit === 'piece' && piece.amount === 2 && piece.nutrients.kcal === 640 && piece.nutrients.fiber === 3, piece && { u: piece.unit, a: piece.amount, n: piece.nutrients });
+await go('#/food?d=2026-10-17');
+check('в дневнике видно штуки и клетчатку', /2 шт/.test(await p.locator('.wrap').innerText()) && /Клетчатка/.test(await p.locator('.fbanner').innerText()));
 
 /* история показывает еду выбранного дня */
 await go('#/more/history?d=2026-10-16');

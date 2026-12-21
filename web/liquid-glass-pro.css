@@ -554,6 +554,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .exrec{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 12px;border-radius:22px;background:var(--surface);box-shadow:var(--rim)}
 .exrec .i{width:18px;height:18px;color:var(--t-str)}
 .exrec b{font-family:var(--num);font-size:clamp(18px,6vw,24px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.exrec b em{margin-left:3px;font-size:13px;font-weight:600;font-style:normal;letter-spacing:0;color:var(--muted)}
 .exrec small{font-size:12px;line-height:15px;color:var(--muted)}
 .exrec.gold{background:linear-gradient(180deg,color-mix(in srgb,var(--c-steps) 20%,transparent),transparent),var(--surface)}
 .exrec.gold .i{color:var(--t-steps)}
@@ -652,8 +653,10 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bm-c .mt-l{white-space:nowrap}
 .mtile.bm-c.on{box-shadow:none}
 .bm-c.on .mt-l{font-weight:600;color:var(--t-body)}
-.bm-more{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.bm-more .chip{height:32px;font-size:13px;color:var(--ink2);background:var(--soft)}
+.bm-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bm-more .chip{height:40px;padding:0 14px;justify-content:space-between;gap:8px;border-radius:14px;font-size:14px;font-weight:500;color:var(--ink2);background:var(--soft)}
+.bm-more .chip b{font-family:var(--num);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.bm-more .chip.on b{color:#fff}
 .bm-more .chip.on{color:#fff;background:var(--k-body)}
 .bm-foot{text-align:center;font-size:13px;color:var(--muted)}
 .bp-h{gap:14px}
@@ -665,6 +668,8 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bphoto>.hint{display:none}
 
 /* ---------- 20. Внутренние экраны ---------- */
+.tdee-p{margin:18px 0 4px}
+.ltitle.tdee-p:first-of-type{margin-top:4px}
 .whero .tstatus{align-self:flex-start}
 .obicon{background:var(--accent-fill);background-image:none;box-shadow:none}
 :root:root .sw.on{background-color:#34C759;background-image:none}
