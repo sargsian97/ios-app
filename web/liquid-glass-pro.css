@@ -681,3 +681,6 @@ button.small.icn::before{content:'';position:absolute;inset:-5px}
 @media (prefers-reduced-transparency: reduce){
   .card,.list,.dtile,.mtile{background:var(--card-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+
+/* ---------- 22. Данные и сбои ---------- */
+.crash-e{overflow-wrap:anywhere;color:var(--muted)}

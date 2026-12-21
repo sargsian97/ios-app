@@ -54,6 +54,7 @@ const SHELL = [
   'src/ui/app.js',
   'src/ui/chart.js',
   'src/ui/core.js',
+  'src/ui/crash.js',
   'src/ui/icons.js',
   'src/ui/kit.js',
   'src/ui/toast.js',
