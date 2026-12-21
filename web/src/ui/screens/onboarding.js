@@ -43,7 +43,7 @@ export function Onboarding() {
     maxWeight: dp.maxWeightKg ? fmtNum(toDisplay('weight', dp.maxWeightKg, units), 1).replace(/\s/g, '') : '', recentTrend: dp.recentTrend || 'stable',
     activity: dp.activity || 'moderate', trainingPerWeek: dp.trainingPerWeek ?? 3, cardio: dp.cardioExperience || 'lt1', strength: dp.strengthExperience || '1to4', athlete: dp.athlete || 'amateur',
     goalType: goal0 ? goal0.type : 'lose', target: goal0 && goal0.targetWeightKg ? fmtNum(toDisplay('weight', goal0.targetWeightKg, units), 1).replace(/\s/g, '') : '',
-    rate: goal0 && goal0.ratePctPerWeek ? goal0.ratePctPerWeek : GOAL_RATE_DEFAULT.lose, forecast: goal0 ? goal0.forecast : 'data',
+    rate: goal0 && goal0.ratePctPerWeek ? goal0.ratePctPerWeek : GOAL_RATE_DEFAULT.lose,
     style: prog0 ? prog0.style : 'coached', dietType: prog0 ? prog0.dietType : 'balanced', proteinLevel: prog0 ? prog0.proteinLevel : 'high',
     distribution: prog0 ? prog0.distribution : 'even', highDays: prog0 ? prog0.highDays.slice() : [5, 6], floor: prog0 ? prog0.floor : 'standard',
     kcalMin: '', kcalMax: '', proteinMin: '', mKcal: '', mProtein: '', mFat: '', mCarbs: '', consent: !!(profile.consents && profile.consents.medical)
@@ -104,7 +104,7 @@ export function Onboarding() {
       ops.push(repos.scaleEntry.putOp({ date: today, weightKg: Math.round(weightKg * 100) / 100, bodyFatPct: fatPct, source: 'manual' }));
     }
     repos.goal.list((g) => g.status === 'active').forEach((g) => ops.push(repos.goal.putOp(Object.assign({}, g, { status: 'archived' }))));
-    ops.push(repos.goal.putOp({ type: a.goalType, startWeightKg: Math.round(weightKg * 10) / 10, targetWeightKg: targetKg ? Math.round(targetKg * 10) / 10 : null, ratePctPerWeek: rate, startDate: today, targetDate: tDate, forecast: a.forecast, status: 'active' }));
+    ops.push(repos.goal.putOp({ type: a.goalType, startWeightKg: Math.round(weightKg * 10) / 10, targetWeightKg: targetKg ? Math.round(targetKg * 10) / 10 : null, ratePctPerWeek: rate, startDate: today, targetDate: tDate, status: 'active' }));
     repos.macroProgram.list((p) => p.active).forEach((p) => ops.push(repos.macroProgram.putOp(Object.assign({}, p, { active: false }))));
     const progOp = repos.macroProgram.putOp(Object.assign({}, program, { startDate: today, active: true, sameEveryDay: true }));
     ops.push(progOp);
@@ -157,8 +157,7 @@ export function Onboarding() {
     <div style="margin-top:14px"><${Field} label=${a.goalType === 'maintain' ? t('ob.goal.around', { u: wu }) : t('body.targetWeight', { u: wu })}><input class="bigin" inputmode="decimal" placeholder=${a.weight} value=${a.target} onInput=${(e) => set({ target: e.currentTarget.value })}/><//></div>
     ${a.goalType !== 'maintain' ? html`<div class="ltitle" style="margin-left:0">${t('ob.goal.rate')}</div>
       <div class="optlist">${ratesFor.map((r) => html`<${Opt} on=${a.rate === r} title=${t('ob.goal.ratePct', { r: fmtNum(r, 2) })} sub=${weightKg ? t('ob.goal.rateKg', { v: fmtNum(toDisplay('weight', weightKg * r / 100, units), 2), u: wu }) : ''} onClick=${() => set({ rate: r })}/>`)}</div>
-      ${tDate ? html`<div class="banner forecast">${t('ob.goal.date', { d: fmtDate(tDate, 'full') })}</div>` : null}` : null}
-    <${Segmented} label=${t('ob.goal.forecast')} value=${a.forecast} onChange=${(v) => set({ forecast: v })} options=${[['data', t('ob.fc.data')], ['goal', t('ob.fc.goal')], ['mixed', t('ob.fc.mixed')]]}/>`;
+      ${tDate ? html`<div class="banner forecast">${t('ob.goal.date', { d: fmtDate(tDate, 'full') })}</div>` : null}` : null}`;
   if (s === 'program') body = html`<h1>${t('ob.program.title')}</h1>
     <div class="optlist">${[['coached', 'ob.style.coached', 'ob.style.coached.sub'], ['collaborative', 'ob.style.collab', 'ob.style.collab.sub'], ['manual', 'ob.style.manual', 'ob.style.manual.sub']].map(([v, k, sub]) => html`<${Opt} on=${a.style === v} title=${t(k)} sub=${t(sub)} onClick=${() => set({ style: v })}/>`)}</div>
     ${a.style !== 'manual' ? html`

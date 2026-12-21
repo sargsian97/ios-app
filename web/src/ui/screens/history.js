@@ -7,12 +7,16 @@ import { t, fmtNum, fmtSigned, fmtDate } from '../../i18n/index.js';
 import { addDays, workoutsBetween, stepsOn } from '../../data/journal.js';
 import { dayTotals } from '../../domain/nutrition.js';
 import { workoutSummary, sortLogs } from '../../domain/workout.js';
-import { dayBudget, journalWeekFor, journalBurnFor } from '../food/budget.js';
+import { dayBudget, weekStats } from '../food/budget.js';
+import { burnFor } from '../food/burn.js';
+import { isFoodDay } from '../../domain/expenditure.js';
+import { dayPath } from './food/diary.js';
 import { useCatalog, exName, wdShort, weightUnit, fmtWeight } from '../train/catalog.js';
 import { useEnergy } from '../food/parts.js';
+import { StepsSheet } from '../train/steps.js';
 import { toDisplay } from '../../domain/units.js';
 
-const COLS = ['foodEntries', 'dayEntries', 'workoutLogs', 'scaleEntries', 'stepsEntries', 'expenditureSettings', 'dayTargets', 'profile'];
+const COLS = ['macroPrograms', 'dietProfile', 'goals', 'microGoals', 'foodEntries', 'dayEntries', 'workoutLogs', 'scaleEntries', 'stepsEntries', 'expenditureSettings', 'dayTargets', 'profile'];
 const monthOf = (ymd) => ymd.slice(0, 7);
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -32,6 +36,7 @@ export function History({ route }) {
   const [sel, setSel] = useState(route.query.d || today);
   const [month, setMonth] = useState(monthOf(route.query.d || today));
   const [ask, setAsk] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
   const units = repos.profile.get().units;
   const toE = (kcal) => toDisplay('energy', kcal || 0, units);
 
@@ -39,30 +44,36 @@ export function History({ route }) {
   const [y, m] = month.split('-').map(Number);
   const first = month + '-01', dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), last = month + '-' + pad(dim);
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
-  const foodDays = new Set(repos.foodEntry.dates().filter((d) => d >= first && d <= last));
+  /* день с едой — и тот, где вместо записей введён ручной итог */
+  const foodDays = new Set(repos.foodEntry.dates().concat(repos.dayEntry.list((d) => isFoodDay([], d)).map((d) => d.id)).filter((d) => d >= first && d <= last));
   const trainDays = new Set(workoutsBetween(store, first, last).map((w) => w.date));
   const weighDays = new Set(repos.scaleEntry.between(first, last).map((s) => s.date));
 
   /* выбранный день */
   const entries = repos.foodEntry.byDate(sel);
-  const totals = dayTotals(entries, repos.dayEntry.get(sel));
+  const dayDoc = repos.dayEntry.get(sel);
+  const totals = dayTotals(entries, dayDoc);
+  const hasFood = isFoodDay(entries, dayDoc);
+  const marks = !!(dayDoc && (dayDoc.fasting || dayDoc.partial || dayDoc.manualTotals || dayDoc.note));
   const logs = sortLogs(workoutsBetween(store, sel, sel));
   const weigh = repos.scaleEntry.byDate(sel).slice(-1)[0] || null;
   const steps = stepsOn(store, sel);
   const budget = dayBudget(app, sel);
-  const burn = journalBurnFor(app, sel);
-  const week = journalWeekFor(app, sel);
+  const burn = burnFor(app, sel, today);
+  const week = weekStats(app, sel, today);
 
-  /* месяц: дни с едой, средние, баланс к расходу по журналу */
+  /* месяц: завершённые дни с едой (без неполных), средние, баланс к расходу */
   let mn = 0, mEat = 0, mBurn = 0;
-  for (let d = first; d <= last && d <= today; d = addDays(d, 1)) {
-    if (!foodDays.has(d)) continue;
-    mn++; mEat += dayTotals(repos.foodEntry.byDate(d), repos.dayEntry.get(d)).kcal || 0; mBurn += journalBurnFor(app, d).burned;
+  for (let d = first; d <= last && d < today; d = addDays(d, 1)) {
+    const doc = repos.dayEntry.get(d);
+    if (!foodDays.has(d) || (doc && doc.partial)) continue;
+    mn++; mEat += dayTotals(repos.foodEntry.byDate(d), doc).kcal || 0; mBurn += burnFor(app, d, today).kcal;
   }
 
   async function deleteDay() {
     setAsk(false);
-    await store.batch(['foodEntries', 'workoutLogs', 'stepsEntries'].flatMap((col) => store.list(col).filter((d) => d.date === sel).map((d) => ({ op: 'remove', col, id: d.id }))));
+    await store.batch(['foodEntries', 'workoutLogs', 'stepsEntries'].flatMap((col) => store.list(col).filter((d) => d.date === sel).map((d) => ({ op: 'remove', col, id: d.id })))
+      .concat(dayDoc ? [repos.dayEntry.removeOp(sel)] : []));
   }
   const pick = (d) => { setSel(d); navigate('/more/history?d=' + d, { replace: true }); };
 
@@ -93,9 +104,9 @@ export function History({ route }) {
     <div class="card pad hist-day">
       <div class="rl">${fmtDate(sel, 'full')}</div>
       <div class="list" style="margin-top:8px">
-        <button class="lrow" type="button" onClick=${() => navigate('/food?d=' + sel)}>
+        <button class="lrow" type="button" onClick=${() => navigate(dayPath(sel))}>
           <span class="lico" style="--cc:var(--k-food)"><${Icon} name="food"/></span>
-          <span class="ltext"><span class="ll">${t('hist.food')}</span><span class="ls">${entries.length ? t('hist.foodV', { kcal: energy.fmt(totals.kcal), entries: t('food.days.entries', { count: entries.length }) }) : t('hist.noFood')}</span></span>
+          <span class="ltext"><span class="ll">${t('hist.food')}</span><span class="ls">${entries.length ? t('hist.foodV', { kcal: energy.fmt(totals.kcal), entries: t('food.days.entries', { count: entries.length }) }) : hasFood ? energy.fmt(totals.kcal) + ' ' + energy.unit + ' · ' + t('food.flag.manual') : t('hist.noFood')}</span></span>
           <${Icon} name="right" cls="chev"/></button>
         ${logs.length ? logs.map((w) => { const sum = workoutSummary(w); return html`<button class="lrow" type="button" onClick=${() => navigate('/train/log/' + w.id)}>
           <span class="lico" style="--cc:var(--k-str)"><${Icon} name="train"/></span>
@@ -109,22 +120,23 @@ export function History({ route }) {
           <span class="ltext"><span class="ll">${t('hist.weight')}</span></span>
           <span class="lv">${weigh ? fmtWeight(weigh.weightKg, units) + ' ' + weightUnit(units) : '—'}</span>
           <${Icon} name="right" cls="chev"/></button>
-        <button class="lrow" type="button" onClick=${() => navigate('/body')}>
+        <button class="lrow" type="button" onClick=${() => setStepsOpen(true)}>
           <span class="lico" style="--cc:var(--k-steps)"><${Icon} name="steps"/></span>
           <span class="ltext"><span class="ll">${t('hist.steps')}</span></span>
           <span class="lv">${steps != null ? fmtNum(steps) : '—'}</span>
           <${Icon} name="right" cls="chev"/></button>
       </div>
       <div class="kv" style="margin-top:10px"><span>${t('hist.target')} · ${t(budget.source === 'program' ? 'hist.src.program' : 'hist.src.journal')}</span><span>${budget.kcal ? energy.fmt(budget.kcal) + ' ' + energy.unit : '—'}</span></div>
-      <div class="kv"><span>${t('hist.burned')}</span><span>${energy.fmt(burn.burned)} ${energy.unit}</span></div>
-      ${entries.length ? html`<div class="kv tot"><span>${t('hist.balance')}</span><span>${fmtSigned(toE(totals.kcal) - toE(burn.burned))} ${energy.unit}</span></div>` : null}
-      <div class="hint" style="margin-top:8px">${t('hist.week')}: ${week.n ? t('hist.weekV', { e: energy.fmt(week.eat), b: energy.fmt(week.bur), w: week.w1 != null ? fmtWeight(week.w1, units) + (week.w0 != null ? ' (' + fmtSigned(week.w1 - week.w0, 1) + ')' : '') : '—' }) : t('hist.weekNone')}</div>
-      ${entries.length || logs.length || steps != null ? html`<button class="danger" style="width:100%;margin-top:12px" onClick=${() => setAsk(true)}>${t('hist.delete')}</button>` : null}
+      <div class="kv"><span>${t('hist.burned')}</span><span>${energy.fmt(burn.kcal)} ${energy.unit}</span></div>
+      ${hasFood ? (sel < today ? html`<div class="kv tot"><span>${t('hist.balance')}</span><span>${fmtSigned(toE(totals.kcal) - toE(burn.kcal))} ${energy.unit}</span></div>` : html`<div class="hint">${t('hist.openDay')}</div>`) : null}
+      <div class="hint" style="margin-top:8px">${t('hist.week', { d: fmtDate(week.from) + ' – ' + fmtDate(week.to) })}: ${week.n ? t('hist.weekV', { e: energy.fmt(week.eat), b: energy.fmt(week.bur), w: week.w1 != null ? fmtWeight(week.w1, units) + (week.w0 != null ? ' (' + fmtSigned(week.w1 - week.w0, 1) + ')' : '') : '—' }) : t('hist.weekNone')}</div>
+      ${entries.length || logs.length || steps != null || marks ? html`<button class="danger" style="width:100%;margin-top:12px" onClick=${() => setAsk(true)}>${t('hist.delete')}</button>` : null}
     </div>
 
     <${Card} title=${t('hist.month')} icon="cal" color="var(--k-cal)">
       <div class="hint">${mn ? t('hist.monthV', { n: mn, e: energy.fmt(mEat / mn), b: energy.fmt(mBurn / mn), bal: fmtSigned(toE(mEat / mn) - toE(mBurn / mn)) }) : t('hist.monthNone')}</div>
     <//>
+    <${StepsSheet} open=${stepsOpen} date=${sel} onClose=${() => setStepsOpen(false)}/>
     ${ask ? html`<${Confirm} text=${t('hist.deleteAsk', { d: fmtDate(sel, 'long') })} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(false)} onYes=${deleteDay}/>` : null}
   <//>`;
 }

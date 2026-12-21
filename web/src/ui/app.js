@@ -1,5 +1,5 @@
 /* Корень приложения: экраны по адресу, нижняя панель из 5 вкладок, полоска идущей тренировки, тосты, плашка обновления. */
-import { html, render, useApp, useData, useRoute, navigate, useEffect, useLayoutEffect, useState, AppCtx, takeScroll, todayYmd } from './core.js';
+import { html, render, useApp, useData, useRoute, navigate, useEffect, useLayoutEffect, useState, AppCtx, takeScroll, todayYmd, useToday } from './core.js';
 import { Icon } from './icons.js';
 import { ToastHost } from './toast.js';
 import { useNow } from './train/timer.js';
@@ -21,7 +21,7 @@ import { BodyHistory } from './screens/body/history.js';
 import { Cycle } from './screens/body/cycle.js';
 import { Onboarding } from './screens/onboarding.js';
 import { GoalScreen, MicroGoals } from './screens/goal.js';
-import { Expenditure } from './screens/expenditure.js';
+import { Expenditure, JournalSettingsPage } from './screens/expenditure.js';
 import { Checkin, CheckinSettings } from './screens/checkin.js';
 import { computeExpenditure } from './food/expenditure.js';
 import { TrainHome } from './screens/train/train.js';
@@ -71,6 +71,7 @@ const ROUTES = [
   ['/more/goal', GoalScreen],
   ['/checkin', Checkin],
   ['/more/expenditure', Expenditure],
+  ['/more/journal-settings', JournalSettingsPage],
   ['/more/checkin-settings', CheckinSettings],
   ['/more/micro', MicroGoals],
   ['/more/profile', Profile],
@@ -105,10 +106,18 @@ function tabOf(path) {
 
 const TABS = [['home', '/', 'nav.dashboard', 'var(--k-plan)'], ['food', '/food', 'nav.food', 'var(--k-food)'], ['train', '/train', 'nav.train', 'var(--k-str)'], ['body', '/body', 'nav.body', 'var(--k-body)', 'scale'], ['more', '/more', 'nav.more', 'var(--muted)']];
 
+/* Повторный тап по вкладке: с вложенного экрана — на главный, на главном — к сегодняшнему дню и наверх */
+function tapTab(same, path, href) {
+  if (!same) { navigate(href); return; }
+  if (path !== href || location.hash !== '#' + href) navigate(href, { replace: true });
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+}
+
 function TabBar({ path }) {
   const cur = tabOf(path);
   return html`<nav class="tabs" aria-label=${t('nav.aria')}>${TABS.map(([k, href, label, color, icon]) => html`<button class=${'tab' + (cur === k ? ' on' : '')} style=${'--tc:' + color} aria-current=${cur === k ? 'page' : null}
-        onClick=${() => (cur === k && path !== href ? navigate(href, { replace: true }) : navigate(href))}><${Icon} name=${icon || k}/>${t(label)}</button>`)}</nav>`;
+        onClick=${() => tapTab(cur === k, path, href)}><${Icon} name=${icon || k}/>${t(label)}</button>`)}</nav>`;
 }
 
 /* Идёт тренировка, а открыт другой экран: полоска над вкладками с временем и «Продолжить» */
@@ -167,6 +176,7 @@ function Theme() {
 }
 
 export function App() {
+  useToday(); /* в полночь перерисовывается всё дерево: «сегодня» у экранов берётся при отрисовке */
   const route = useRoute();
   const path = route.path;
   /* старые адреса раздела «Тело» */

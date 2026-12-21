@@ -6,7 +6,7 @@ import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
 import { num, Spinner } from '../../food/parts.js';
 import { NUTRIENT_KEYS, NUTRIENT_UNITS, MACROS } from '../../../data/models/nutrients.js';
-import { perServingTo100, kcalFromMacros } from '../../../domain/nutrition.js';
+import { foodFromBasis, kcalFromMacros, baseUnit } from '../../../domain/nutrition.js';
 import { aiFill, aiPhoto, aiErrorKey, aiReady } from '../../../services/ai-food.js';
 import { isArtifact } from '../../../services/env.js';
 import { nutrientLabel, unitLabel, periodLabel } from '../../food/labels.js';
@@ -20,7 +20,7 @@ function blank(query) {
 function fromDoc(doc) {
   const n = {};
   Object.keys(doc.nutrients || {}).forEach((k) => { n[k] = String(doc.nutrients[k]); });
-  return { name: doc.name, brand: doc.brand, barcode: doc.barcode, format: doc.base && doc.base.unit === 'ml' ? 'per100ml' : 'per100g', servingG: '', n,
+  return { name: doc.name, brand: doc.brand, barcode: doc.barcode, format: { ml: 'per100ml', piece: 'serving' }[baseUnit(doc)] || 'per100g', servingG: '', n,
     servings: (doc.servings || []).map((s) => ({ id: s.id, label: s.label, amount: s.amount == null ? '' : String(s.amount), unit: s.unit })), density: doc.density == null ? '' : String(doc.density) };
 }
 
@@ -53,14 +53,11 @@ export function FoodEditor({ route }) {
     if (n.kcal == null && kcalHint != null) n.kcal = kcalHint;
     if (n.kcal == null) { setErr(t('food.editor.needKcal')); return; }
     const servings = d.servings.map((s, i) => ({ id: s.id || 's' + i + Date.now().toString(36), label: s.label.trim(), amount: num(s.amount), unit: s.unit || 'g' })).filter((s) => s.label && s.amount > 0);
-    let nutrients = n;
-    if (per) {
-      const g = num(d.servingG);
-      if (!(g > 0)) { setErr(t('food.editor.needServing')); return; }
-      nutrients = perServingTo100(n, g);
-      if (!servings.some((s) => s.amount === g)) servings.unshift({ id: 'serving', label: t('food.editor.oneServing'), amount: g, unit: 'g' });
-    }
-    const data = { name: d.name.trim(), brand: d.brand.trim(), barcode: d.barcode.replace(/\D/g, ''), base: { amount: 100, unit: d.format === 'per100ml' ? 'ml' : 'g' }, nutrients, servings, density: num(d.density), labelFormat: per ? 'perServing' : 'per100' };
+    /* за штуку: вес указан — пересчитываем на 100 г и добавляем порцию «шт»; не указан — продукт считается штуками */
+    const made = foodFromBasis({ basis: per ? 'piece' : d.format === 'per100ml' ? 'ml' : 'g', nutrients: n, pieceGrams: per ? num(d.servingG) : null });
+    if (made.base.unit !== 'piece' && made.nutrients.kcal > 950) { setErr(t(per ? 'food.fast.badWeight' : 'food.fast.badKcal')); return; }
+    const own = made.base.unit === 'piece' ? [] : servings.filter((s) => !made.servings.some((m) => m.amount === s.amount));
+    const data = { name: d.name.trim(), brand: d.brand.trim(), barcode: d.barcode.replace(/\D/g, ''), base: made.base, nutrients: made.nutrients, servings: made.servings.concat(own), density: num(d.density), labelFormat: made.labelFormat };
     try {
       if (doc) await repos.food.update(doc.id, data);
       else await repos.food.create(Object.assign({ source: 'user' }, data));
@@ -74,7 +71,9 @@ export function FoodEditor({ route }) {
       const r = await aiFill(store, d.name, { today: todayYmd(), now: new Date().toISOString() });
       const n = Object.assign({}, d.n);
       Object.keys(r.per100).forEach((k) => { n[k] = String(r.per100[k]); });
-      setD(Object.assign({}, d, { n, format: d.format === 'serving' ? 'per100g' : d.format }));
+      /* вес штуки ИИ знает — предложить порцию «1 шт», если своей ещё нет */
+      const servings = r.pieceGrams && !d.servings.length ? [{ label: '1 шт', amount: String(r.pieceGrams), unit: 'g' }] : d.servings;
+      setD(Object.assign({}, d, { n, servings, format: d.format === 'serving' ? 'per100g' : d.format }));
       setAi({ busy: false, msg: t('food.editor.aiDone') + (r.note ? ' (' + r.note + ')' : '') });
     } catch (e) { setAi({ busy: false, msg: t(aiErrorKey(e), { period: e && e.period ? periodLabel(e.period) : '', limit: e && e.limit }) }); }
   }
@@ -115,8 +114,8 @@ export function FoodEditor({ route }) {
       ${ai.msg ? html`<div class="hint io">${ai.busy ? html`<${Spinner}/> ` : null}${ai.msg}</div>` : null}
     <//>
     <${Card} title=${t('food.editor.label')} icon="list" color="var(--k-food)">
-      <${Segmented} value=${d.format} onChange=${(v) => set({ format: v })} options=${[['per100g', t('food.editor.per100g')], ['per100ml', t('food.editor.per100ml')], ['serving', t('food.editor.perServing')]]}/>
-      ${per ? html`<div style="margin-top:12px"><${Field} label=${t('food.editor.servingG')}><input inputmode="decimal" value=${d.servingG} onInput=${(e) => set({ servingG: e.currentTarget.value })}/><//></div>` : null}
+      <${Segmented} value=${d.format} onChange=${(v) => set({ format: v })} options=${[['per100g', t('food.editor.per100g')], ['per100ml', t('food.editor.per100ml')], ['serving', t('food.editor.perPiece')]]}/>
+      ${per ? html`<div style="margin-top:12px"><${Field} label=${t('food.fast.pieceG')} hint=${t('food.editor.pieceHint')}><input inputmode="decimal" placeholder=${t('food.fast.pieceGPh')} value=${d.servingG} onInput=${(e) => set({ servingG: e.currentTarget.value })}/><//></div>` : null}
       <div class="grid2" style="margin-top:14px">
         ${nField('kcal')}${nField('protein')}${nField('fat')}${nField('carbs')}${nField('fiber')}
       </div>
@@ -128,7 +127,7 @@ export function FoodEditor({ route }) {
         return keys.length ? html`<div class="ltitle" style="margin-left:0">${t(label)}</div><div class="grid2">${keys.map(nField)}</div>` : null;
       }) : null}
     <//>
-    <${Card} title=${t('food.editor.servings')} icon="food" color="var(--k-steps)">
+    ${per ? null : html`<${Card} title=${t('food.editor.servings')} icon="food" color="var(--k-steps)">
       ${d.servings.map((s, i) => html`<div class="row" style="margin-bottom:8px">
         <input class="grow" placeholder=${t('food.editor.servingLabel')} value=${s.label} onInput=${(e) => set({ servings: d.servings.map((x, j) => (j === i ? Object.assign({}, x, { label: e.currentTarget.value }) : x)) })}/>
         <input style="width:90px" inputmode="decimal" placeholder=${d.format === 'per100ml' ? t('unit.ml') : t('unit.g')} value=${s.amount} onInput=${(e) => set({ servings: d.servings.map((x, j) => (j === i ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/>
@@ -137,7 +136,7 @@ export function FoodEditor({ route }) {
       <button class="small" onClick=${() => set({ servings: d.servings.concat([{ label: '', amount: '', unit: d.format === 'per100ml' ? 'ml' : 'g' }]) })}>${t('food.editor.addServing')}</button>
       <div class="hint">${t('food.editor.servingsHint')}</div>
       ${d.format === 'per100ml' ? html`<div style="margin-top:12px"><${Field} label=${t('food.editor.density')} hint=${t('food.editor.densityHint')}><input inputmode="decimal" value=${d.density} onInput=${(e) => set({ density: e.currentTarget.value })}/><//></div>` : null}
-    <//>
+    <//>`}
     ${err ? html`<div class="banner warnb">${err}</div>` : null}
     <button class="primary" style="width:100%" onClick=${save}>${t('common.save')}</button>
     ${doc ? html`<button class="danger" style="width:100%;margin-top:10px" onClick=${() => setDel(true)}>${t('food.editor.archive')}</button>` : null}

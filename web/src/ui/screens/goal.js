@@ -5,7 +5,7 @@ import { Page, Card, Sheet, Field, Segmented, List, Row } from '../kit.js';
 import { t, fmtNum, fmtFix, fmtDate } from '../../i18n/index.js';
 import { toDisplay, fromDisplay, unitKey } from '../../domain/units.js';
 import { planTargets, dayTargetDocs, targetDate, startingEstimate, microGoalDocs } from '../../domain/program.js';
-import { GOAL_RATES, GOAL_RATE_DEFAULT, forecastGoalDate, microGoals, ageOn, NUTRIENTS } from '../../domain/calc/index.js';
+import { GOAL_RATES, GOAL_RATE_DEFAULT, forecastGoalDate, microGoals, ageOn, leanMass, NUTRIENTS } from '../../domain/calc/index.js';
 import { useWeight } from './body/body.js';
 import { warnLabel } from './onboarding.js';
 import { DietOptions, ProteinOptions } from './program-options.js';
@@ -25,6 +25,20 @@ export function currentTdee(repos, trendKg, today, app) {
   if (ex && ex.current && (ex.current.status === 'ok' || ex.current.status === 'hold')) return { tdee: Math.round(ex.current.tdee), source: 'adaptive', status: ex.current.status };
   const est = startTdeeFor(repos, trendKg, today);
   return est ? { tdee: est, source: 'estimate' } : null;
+}
+
+/* Безжировая масса для расчёта белка: последний замер процента жира, иначе — указанный при настройке; null — считать от веса */
+export function leanMassFor(repos, weightKg) {
+  const m = repos.bodyEntry.list((e) => e.bodyFatPct != null).concat(repos.scaleEntry.list((e) => e.bodyFatPct != null)).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const pct = m ? m.bodyFatPct : repos.dietProfile.get().bodyFatPct;
+  return pct != null && weightKg > 0 ? leanMass(weightKg, pct) : null;
+}
+
+/* Цели на дни по текущей цели и программе; null — не хватает данных или программа ручная */
+export function planFor(app, { goal, program, tdee, trendKg, today }) {
+  const { repos } = app;
+  if (!goal || !program || program.style === 'manual' || !tdee || !trendKg) return null;
+  return planTargets({ tdee: tdee.tdee, goal: { type: goal.type, ratePctPerWeek: goal.ratePctPerWeek || 0, targetWeightKg: goal.targetWeightKg }, weightKg: trendKg, sex: repos.profile.get().sex, leanMassKg: leanMassFor(repos, trendKg), program, version: repos.dietProfile.get().tdeeVersion || 'v2' });
 }
 
 /* Действующие цели на 7 дней (последние по validFrom не позже даты) */
@@ -72,8 +86,8 @@ export function GoalScreen() {
     setMsg('');
     if (!tdee) { setMsg(t('goal.err.noTdee')); return; }
     if (program.style === 'manual') { setSheet({ kind: 'manual' }); return; }
-    const p = repos.profile.get();
-    const plan = planTargets({ tdee: tdee.tdee, goal: { type: goal.type, ratePctPerWeek: goal.ratePctPerWeek || 0, targetWeightKg: goal.targetWeightKg }, weightKg: w.last.trend, sex: p.sex, program, version: repos.dietProfile.get().tdeeVersion || 'v2' });
+    const plan = planFor(app, { goal, program, tdee, trendKg: w.last && w.last.trend, today });
+    if (!plan) { setMsg(t('goal.err.noTdee')); return; }
     await writeTargets(app, program, plan.days, today);
     setMsg(t('goal.recomputed', { k: fmtNum(plan.daily.kcal) }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : ''));
   }
@@ -113,7 +127,7 @@ export function GoalScreen() {
     <//>
     <${GoalHistory}/>
 
-    <${GoalSheet} open=${sheet && sheet.kind === 'goal'} goal=${goal} trendKg=${w.last && w.last.trend} onClose=${() => setSheet(null)}/>
+    <${GoalSheet} open=${sheet && sheet.kind === 'goal'} goal=${goal} program=${program} tdee=${tdee} trendKg=${w.last && w.last.trend} onDone=${setMsg} onClose=${() => setSheet(null)}/>
     <${ProgramSheet} open=${sheet && sheet.kind === 'program'} program=${program} goal=${goal} tdee=${tdee} trendKg=${w.last && w.last.trend} onClose=${() => setSheet(null)}/>
     <${ManualSheet} open=${sheet && sheet.kind === 'manual'} program=${program} targets=${targets} onClose=${() => setSheet(null)}/>
   <//>`;
@@ -127,9 +141,10 @@ function GoalHistory() {
   return html`<${List} title=${t('goal.history')}>${list.map((g) => html`<${Row} label=${t(GOAL_T[g.type]) + (g.targetWeightKg ? ' · ' + fmtFix(toDisplay('weight', g.targetWeightKg, units), 1) + ' ' + t(unitKey('weight', units)) : '')} sub=${(g.startDate ? fmtDate(g.startDate, 'full') : '') + (g.status === 'done' ? ' · ' + t('goal.done') : '')}/>`)}<//>`;
 }
 
-/* Правка цели: тип, целевой вес, темп, стиль прогноза, коридор поддержания */
-function GoalSheet({ open, goal, trendKg, onClose }) {
-  const { repos } = useApp();
+/* Правка цели: тип, целевой вес, темп, коридор поддержания. Калории и БЖУ пересчитываются сразу: цель и дневные нормы не должны расходиться. */
+function GoalSheet({ open, goal, program, tdee, trendKg, onClose, onDone }) {
+  const app = useApp();
+  const { repos } = app;
   const units = repos.profile.get().units;
   const wu = t(unitKey('weight', units));
   const [d, setD] = useState(null);
@@ -139,20 +154,27 @@ function GoalSheet({ open, goal, trendKg, onClose }) {
     const g = goal || {};
     const f = (kg) => (kg ? fmtNum(toDisplay('weight', kg, units), 1).replace(/\s/g, '') : '');
     setErr('');
-    setD({ type: g.type || 'lose', target: f(g.targetWeightKg), rate: g.ratePctPerWeek || GOAL_RATE_DEFAULT[g.type || 'lose'], forecast: g.forecast || 'data', min: f(g.maintainMinKg), max: f(g.maintainMaxKg) });
+    setD({ type: g.type || 'lose', target: f(g.targetWeightKg), rate: g.ratePctPerWeek || GOAL_RATE_DEFAULT[g.type || 'lose'], min: f(g.maintainMinKg), max: f(g.maintainMaxKg) });
   }, [open]);
   if (!open || !d) return null;
   async function save() {
     const target = fromDisplay('weight', d.target, units) || (d.type === 'maintain' ? trendKg : null);
     if (!(target >= 30 && target <= 300)) { setErr(t('ob.err.target')); return; }
     const today = todayYmd(), start = trendKg || (goal && goal.startWeightKg);
-    const data = { type: d.type, targetWeightKg: Math.round(target * 10) / 10, ratePctPerWeek: d.type === 'maintain' ? 0 : d.rate, forecast: d.forecast,
+    const data = { type: d.type, targetWeightKg: Math.round(target * 10) / 10, ratePctPerWeek: d.type === 'maintain' ? 0 : d.rate,
       maintainMinKg: d.type === 'maintain' ? fromDisplay('weight', d.min, units) : null, maintainMaxKg: d.type === 'maintain' ? fromDisplay('weight', d.max, units) : null,
       startWeightKg: start ? Math.round(start * 10) / 10 : null, startDate: today, status: 'active',
       targetDate: d.type === 'maintain' ? null : targetDate({ startKg: start, targetKg: target, ratePctPerWeek: d.rate, start: today }) };
     try {
-      if (goal && goal.type === d.type) await repos.goal.update(goal.id, data);
-      else { if (goal) await repos.goal.update(goal.id, { status: 'archived' }); await repos.goal.create(data); }
+      /* та же цель (похудеть → похудеть): старт и прогресс сохраняются, новая — с сегодняшнего веса */
+      const keep = goal && goal.type === d.type;
+      if (keep && goal.startWeightKg) { data.startWeightKg = goal.startWeightKg; data.startDate = goal.startDate; }
+      let next;
+      if (keep) next = await repos.goal.update(goal.id, data);
+      else { if (goal) await repos.goal.update(goal.id, { status: 'archived' }); next = await repos.goal.create(data); }
+      const plan = planFor(app, { goal: next, program, tdee, trendKg, today });
+      if (plan) await writeTargets(app, program, plan.days, today);
+      onDone(plan ? t('goal.recomputed', { k: fmtNum(plan.daily.kcal) }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : '') : '');
       onClose();
     } catch (e) { setErr(t('food.editor.invalid')); }
   }
@@ -163,7 +185,6 @@ function GoalSheet({ open, goal, trendKg, onClose }) {
     ${d.type !== 'maintain' ? html`<div class="chips" style="margin-top:12px">${rates.map((r) => html`<button class=${'chip' + (d.rate === r ? ' on' : '')} onClick=${() => setD(Object.assign({}, d, { rate: r }))}>${fmtNum(r, 2)} %</button>`)}</div>
       <div class="hint">${t('goal.rateHint')}</div>`
     : html`<div class="grid2" style="margin-top:12px"><${Field} label=${t('goal.rangeMin', { u: wu })}><input inputmode="decimal" value=${d.min} onInput=${(e) => setD(Object.assign({}, d, { min: e.currentTarget.value }))}/><//><${Field} label=${t('goal.rangeMax', { u: wu })}><input inputmode="decimal" value=${d.max} onInput=${(e) => setD(Object.assign({}, d, { max: e.currentTarget.value }))}/><//></div>`}
-    <${Segmented} label=${t('ob.goal.forecast')} value=${d.forecast} onChange=${(v) => setD(Object.assign({}, d, { forecast: v }))} options=${[['data', t('ob.fc.data')], ['goal', t('ob.fc.goal')], ['mixed', t('ob.fc.mixed')]]}/>
     <button class="primary" style="width:100%;margin-top:14px" onClick=${save}>${t('common.save')}</button>
   <//>`;
 }
@@ -180,10 +201,8 @@ function ProgramSheet({ open, program, goal, tdee, trendKg, onClose }) {
   async function save() {
     const patch = { style: d.style, dietType: d.dietType, proteinLevel: d.proteinLevel, distribution: d.distribution, highDays: d.highDays, floor: d.floor, limits: { kcalMin: n(d.kcalMin), kcalMax: n(d.kcalMax), proteinMin: n(d.proteinMin) } };
     const p = await repos.macroProgram.update(program.id, patch);
-    if (p.style !== 'manual' && goal && tdee && trendKg) {
-      const plan = planTargets({ tdee: tdee.tdee, goal: { type: goal.type, ratePctPerWeek: goal.ratePctPerWeek || 0, targetWeightKg: goal.targetWeightKg }, weightKg: trendKg, sex: repos.profile.get().sex, program: p, version: repos.dietProfile.get().tdeeVersion || 'v2' });
-      await writeTargets(app, p, plan.days, todayYmd());
-    }
+    const plan = planFor(app, { goal, program: p, tdee, trendKg, today: todayYmd() });
+    if (plan) await writeTargets(app, p, plan.days, todayYmd());
     onClose();
   }
   return html`<${Sheet} open=${true} onClose=${onClose} title=${t('goal.programEdit')}>

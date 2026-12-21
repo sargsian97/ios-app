@@ -32,7 +32,7 @@ export function computeExpenditure({ store, repos }, today = todayYmd()) {
     const f = goalShift(repos, today);
     if (f !== 1) value.current = Object.assign({}, value.current, { tdee: value.current.tdee * f, goalShift: f });
   }
-  cache = { key, value: value ? Object.assign({ startTdee }, value) : null };
+  cache = { key, value: value ? Object.assign({ startTdee, byDate: new Map(value.series.map((r) => [r.date, r])) }, value) : null };
   return cache.value;
 }
 

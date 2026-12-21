@@ -11,7 +11,7 @@ import { planTargets } from '../../domain/program.js';
 import { addDays, CHECKIN_PARTIAL_SHARE } from '../../domain/calc/index.js';
 import { CHECKIN_MODULES } from '../../data/models/nutrition.js';
 import { computeExpenditure } from '../food/expenditure.js';
-import { activeTargets, writeTargets } from './goal.js';
+import { activeTargets, writeTargets, leanMassFor } from './goal.js';
 import { useWeight } from './body/body.js';
 
 const WD = ['wd.0', 'wd.1', 'wd.2', 'wd.3', 'wd.4', 'wd.5', 'wd.6'];
@@ -29,13 +29,11 @@ export function CheckinBanner() {
   useData(['checkIns', 'macroPrograms', 'dietProfile']);
   const s = checkinState(repos);
   if (!s.due) return null;
-  return html`<div class="card pad cibanner">
-    <div class="row"><span class="hci" style="--cc:var(--k-plan)"><${Icon} name="cal"/></span><b class="grow">${t('ci.banner.title')}</b></div>
-    <div class="hint" style="margin:6px 0 10px">${t('ci.banner.text')}</div>
-    <div class="row"><button class="primary grow" onClick=${() => navigate('/checkin')}>${t('ci.banner.go')}</button>
-      <button onClick=${() => repos.checkIn.create({ date: todayYmd(), modules: [], note: 'skipped' })}>${t('ci.banner.skip')}</button></div>
-    <div class="hint" style="margin-top:8px">${t('ci.banner.skipHint')}</div>
-  </div>`;
+  return html`<button class="remind" type="button" onClick=${() => navigate('/checkin')}>
+    <span class="hci" style="--cc:var(--k-plan)"><${Icon} name="cal"/></span>
+    <span class="rm-t"><b>${t('ci.banner.title')}</b><small>${t('ci.banner.text')}</small></span>
+    <${Icon} name="right" cls="chev"/>
+  </button>`;
 }
 
 export function Checkin() {
@@ -76,7 +74,7 @@ export function Checkin() {
     else if (ex && ex.current) {
       const ver = repos.dietProfile.get().tdeeVersion || 'v2';
       const prevKcal = (() => { const k = [0, 1, 2, 3, 4, 5, 6].map((wd) => repos.dayTarget.on(today, wd)).filter(Boolean).map((d) => d.kcal); return k.length ? k.reduce((a, b) => a + b, 0) / k.length : null; })();
-      try { after = planTargets({ tdee: Math.round(ex.current.tdee), goal: { type: goal.type, ratePctPerWeek: goal.ratePctPerWeek || 0, targetWeightKg: goal.targetWeightKg }, weightKg: w.last.trend, sex: p.sex, program, version: ver, smoothFrom: prevKcal }); } catch (e) { after = null; }
+      try { after = planTargets({ tdee: Math.round(ex.current.tdee), goal: { type: goal.type, ratePctPerWeek: goal.ratePctPerWeek || 0, targetWeightKg: goal.targetWeightKg }, weightKg: w.last.trend, sex: p.sex, leanMassKg: leanMassFor(repos, w.last.trend), program, version: ver, smoothFrom: prevKcal }); } catch (e) { after = null; }
     }
   }
   const wkAgo = w.trend.filter((r) => r.date <= addDays(today, -7)).pop();
@@ -148,6 +146,7 @@ export function Checkin() {
       <div class="obprog"><i style=${'width:' + ((step + 1) / Math.max(1, mods.length) * 100) + '%'}></i></div>
       <span class="obn">${m ? t(MOD_T[m.id]) : ''}</span></div>
     ${body}
+    ${step === 0 ? html`<button class="linkbtn obskip" disabled=${busy} onClick=${async () => { setBusy(true); await repos.checkIn.create({ date: today, modules: [], note: 'skipped' }); navigate('/', { replace: true }); }}>${t('ci.banner.skip')}</button>` : null}
     <button class="primary obnext" disabled=${busy} onClick=${last || !mods.length ? async () => { await saveStep(m); await finish(); } : next}>${last || !mods.length ? t('ci.finish') : t('ob.next')}</button>
   </div>`;
 }

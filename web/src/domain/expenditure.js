@@ -4,15 +4,21 @@ import { trendWeight, adaptiveTdee, energyBalance } from './calc/index.js';
 import { rangeDays } from './calc/dates.js';
 import { dayTotals } from './nutrition.js';
 
-/* Дни для расчёта: [{ date, kcal, partial, fasting, logged }] за from..to */
-export function buildDays({ foodEntries, dayEntries, from, to }) {
+/* Есть ли у дня данные о еде: записи или ручной итог */
+export function isFoodDay(entries, dayEntry) {
+  return (entries || []).length > 0 || !!(dayEntry && dayEntry.manualTotals && dayEntry.manualTotals.kcal > 0);
+}
+
+/* Дни для расчёта: [{ date, kcal, partial, fasting, logged }] за from..to.
+   openDay — день, который ещё идёт: утренние 300 ккал не должны выглядеть как голодный день. */
+export function buildDays({ foodEntries, dayEntries, from, to, openDay = null }) {
   const byDate = new Map();
   foodEntries.forEach((e) => { if (e.date >= from && e.date <= to) { if (!byDate.has(e.date)) byDate.set(e.date, []); byDate.get(e.date).push(e); } });
   const flags = new Map(dayEntries.map((d) => [d.id, d]));
   return rangeDays(from, to).map((date) => {
     const es = byDate.get(date) || [], f = flags.get(date);
     const tot = dayTotals(es, f);
-    return { date, kcal: tot.kcal || 0, partial: !!(f && f.partial), fasting: !!(f && f.fasting), logged: es.length > 0 || !!(f && (f.fasting || (f.manualTotals && f.manualTotals.kcal))) };
+    return { date, kcal: tot.kcal || 0, partial: !!(f && f.partial), fasting: !!(f && f.fasting), logged: date !== openDay && (isFoodDay(es, f) || !!(f && f.fasting)) };
   });
 }
 
@@ -29,7 +35,7 @@ export function expenditure({ foodEntries, dayEntries, scaleEntries, startTdee, 
   const start = dataStart({ foodEntries, scaleEntries, today, addDays });
   if (!start || (!(startTdee > 0) && !(fixedTdee > 0))) return null;
   const trend = trendWeight(scaleEntries.map((s) => ({ date: s.date, weight: s.weightKg })), { version: trendVersion });
-  const days = buildDays({ foodEntries, dayEntries, from: start, to: today });
+  const days = buildDays({ foodEntries, dayEntries, from: start, to: today, openDay: today });
   const series = adaptiveTdee({ days, trend, startTdee: startTdee > 0 ? startTdee : fixedTdee, fixedTdee: fixedTdee > 0 ? fixedTdee : null, version, startDate: start, endDate: today });
   return { series, trend, days, balance: energyBalance(days, series), current: series[series.length - 1] || null, start };
 }

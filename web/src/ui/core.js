@@ -50,7 +50,17 @@ export function parseHash(h) {
   return { path: clean, parts: clean.split('/').filter(Boolean), query };
 }
 
-let depth = 0; /* сколько переходов внутри приложения можно отменить кнопкой «Назад» */
+/* Глубина (сколько переходов можно отменить) лежит в history.state: так её не сбивают системный жест «назад»
+   и перезагрузка. trail — названия экранов на пути сюда, для честной подписи у кнопки «назад». */
+const stateDepth = () => { try { return Math.max(0, Number(history.state && history.state.depth) || 0); } catch (e) { return 0; } };
+let depth = typeof history === 'undefined' ? 0 : stateDepth();
+let screenTitle = '';
+const trail = [];
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { depth = stateDepth(); trail.length = Math.min(trail.length, depth); });
+export function setScreenTitle(s) { screenTitle = s; }
+/* Название экрана, на который вернёт «назад»; null — неизвестно (холодный старт, перезагрузка) */
+export function prevTitle() { return depth > 0 ? trail[depth - 1] || null : null; }
+export function canGoBack() { return depth > 0; }
 /* прокрутка: при переходе вперёд — наверх, при «Назад» — туда, где были, при replace — не трогаем */
 const scrollPos = new Map();
 let navKind = 'pop';
@@ -60,8 +70,14 @@ export function navigate(path, { replace = false } = {}) {
   if (location.hash === target) return;
   scrollPos.set(location.hash, window.scrollY);
   navKind = replace ? 'replace' : 'push';
-  if (replace) { history.replaceState(null, '', target); window.dispatchEvent(new HashChangeEvent('hashchange')); }
-  else { depth++; location.hash = target; }
+  if (replace) { history.replaceState({ depth }, '', target); window.dispatchEvent(new HashChangeEvent('hashchange')); }
+  else {
+    const next = depth + 1;
+    trail.length = depth; trail[depth] = screenTitle;
+    location.hash = target;
+    depth = next;
+    history.replaceState({ depth }, '');
+  }
 }
 
 /* Куда прокрутить после смены адреса: число или null (не трогать) */
@@ -104,7 +120,7 @@ export function takeKeyboard(input) {
 }
 
 export function goBack(fallback = '/') {
-  if (depth > 0) { depth--; history.back(); }
+  if (depth > 0) history.back();
   else navigate(fallback, { replace: true });
 }
 
@@ -116,6 +132,20 @@ export function useRoute() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return route;
+}
+
+/* Сегодняшняя дата с перерисовкой, когда день сменился: приложение живёт в памяти телефона сутками,
+   и без этого утром дневник оставался бы на вчера */
+export function useToday() {
+  const [d, setD] = useState(() => todayYmd());
+  useEffect(() => {
+    const check = () => { if (document.visibilityState !== 'hidden') setD(todayYmd()); };
+    const tm = setInterval(check, 30000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check); window.addEventListener('pageshow', check);
+    return () => { clearInterval(tm); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check); window.removeEventListener('pageshow', check); };
+  }, []);
+  return d;
 }
 
 /* Сегодняшняя дата 'YYYY-MM-DD' по местному времени */

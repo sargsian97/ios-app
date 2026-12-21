@@ -13,7 +13,7 @@ import { EnergyBalance } from '../food/energy-balance.js';
 const STATUS = { initial: 'tdee.st.initial', ok: 'tdee.st.ok', hold: 'tdee.st.hold', fixed: 'tdee.st.fixed' };
 const REASON = { no_weighin: 'tdee.r.no_weighin', few_intake_days: 'tdee.r.few_intake_days', short_window: 'tdee.r.short_window' };
 
-export function Expenditure({ route }) {
+export function Expenditure() {
   const app = useApp();
   const { repos } = app;
   useData(['dietProfile', 'expenditureSettings', 'scaleEntries', 'dayTargets']);
@@ -25,9 +25,9 @@ export function Expenditure({ route }) {
 
   const from = addDays(today, -(period - 1));
   const series = ex ? ex.series.filter((r) => r.date >= from) : [];
-  const intake = ex ? ex.balance.filter((r) => r.date >= from) : [];
+  const intake = ex ? ex.balance.filter((r) => r.date >= from && r.date < today) : [];
   const avg7 = ex ? periodAverages(ex.balance, { from: addDays(today, -7), to: addDays(today, -1) }) : null;
-  const avgP = ex ? periodAverages(ex.balance, { from, to: today }) : null;
+  const avgP = ex ? periodAverages(ex.balance, { from, to: addDays(today, -1) }) : null;
   const cur = ex && ex.current;
 
   return html`<${Page} title=${t('tdee.title')} icon="flame" color="linear-gradient(135deg,#FFB340,#FF9500)" back="/more" backLabel=${t('nav.more')}>
@@ -61,14 +61,22 @@ export function Expenditure({ route }) {
       <${Segmented} value=${dp.tdeeMode} onChange=${(v) => repos.dietProfile.update({ tdeeMode: v })} options=${[['adaptive', t('tdee.mode.adaptive')], ['fixed', t('tdee.mode.fixed')]]}/>
       ${dp.tdeeMode === 'fixed' ? html`<div style="margin-top:12px"><${Field} label=${t('tdee.fixedValue')}>
         <input inputmode="numeric" value=${fixed ?? (dp.fixedTdee || '')} onInput=${(e) => setFixed(e.currentTarget.value)} onBlur=${() => { if (fixed != null) { const n = Math.round(Number(fixed)); if (n >= 500 && n <= 10000) repos.dietProfile.update({ fixedTdee: n }); setFixed(null); } }}/><//></div>` : null}
-      <div style="margin-top:14px"><${Toggle} on=${dp.stepsBoost} onChange=${(v) => repos.dietProfile.update({ stepsBoost: v })} label=${t('tdee.stepsBoost')} hint=${t('tdee.part2')}/></div>
-      <div style="margin-top:12px"><${Toggle} on=${dp.goalChangeCorrection} onChange=${(v) => repos.dietProfile.update({ goalChangeCorrection: v })} label=${t('tdee.goalCorrection')} hint=${t('tdee.goalCorrectionHint')}/></div>
+      <div style="margin-top:14px"><${Toggle} on=${dp.goalChangeCorrection} onChange=${(v) => repos.dietProfile.update({ goalChangeCorrection: v })} label=${t('tdee.goalCorrection')} hint=${t('tdee.goalCorrectionHint')}/></div>
       <div style="margin-top:12px"><${Toggle} on=${dp.athlete} onChange=${(v) => repos.dietProfile.update({ athlete: v })} label=${t('tdee.athlete')} hint=${t('tdee.athleteHint')}/></div>
-      <div style="margin-top:14px"><${Segmented} label=${t('tdee.version')} value=${dp.tdeeVersion || 'v2'} onChange=${(v) => repos.dietProfile.update({ tdeeVersion: v, bmrVersion: v })} options=${[['v1', t('tdee.ver.v1')], ['v2', t('tdee.ver.v2')]]}/></div>
+      <details class="adv"><summary>${t('tdee.advanced')}</summary>
+      <div style="margin-top:6px"><${Segmented} label=${t('tdee.version')} value=${dp.tdeeVersion || 'v2'} onChange=${(v) => repos.dietProfile.update({ tdeeVersion: v, bmrVersion: v })} options=${[['v1', t('tdee.ver.v1')], ['v2', t('tdee.ver.v2')]]}/></div>
       <div style="margin-top:12px"><${Segmented} label=${t('tdee.trendVersion')} value=${dp.trendVersion || 'v3'} onChange=${(v) => repos.dietProfile.update({ trendVersion: v })} options=${[['v1', t('tdee.tver.v1')], ['v2', t('tdee.tver.v2')], ['v3', t('tdee.tver.v3')]]}/></div>
-      <div class="hint">${t('tdee.versionHint')}</div>
+      <div class="hint">${t('tdee.versionHint')}</div></details>
     <//>
-    <${JournalSettings} app=${app} today=${today} open=${route && route.query.s === 'journal'}/>
+  <//>`;
+}
+
+/* Запасной расчёт цели дня — отдельный экран: действует, пока нет программы питания */
+export function JournalSettingsPage() {
+  const app = useApp();
+  useData(['expenditureSettings', 'scaleEntries', 'dayTargets', 'profile']);
+  return html`<${Page} title=${t('tdee.journal.title')} back="/more" backLabel=${t('nav.more')}>
+    <${JournalSettings} app=${app} today=${todayYmd()}/>
   <//>`;
 }
 
@@ -76,7 +84,7 @@ export function Expenditure({ route }) {
 const JK = 'tdee.journal.';
 const JOURNAL_FIELDS = [['baseKcal', 'numeric', 0], ['trainKcal', 'numeric', 0], ['gymSteps', 'numeric', 0], ['kcalPer1000Steps', 'decimal', 1], ['corrPct', 'decimal', 1], ['offsetKcal', 'numeric', 0], ['proteinG', 'numeric', 0], ['fatG', 'numeric', 0], ['fiberG', 'numeric', 0], ['stepLenM', 'decimal', 2]];
 
-export function JournalSettings({ app, today, open = false }) {
+function JournalSettings({ app, today }) {
   const { repos } = app;
   const es = repos.expenditureSettings.get();
   const p = repos.profile.get();
@@ -84,11 +92,11 @@ export function JournalSettings({ app, today, open = false }) {
   const auto = { kcalPer1000Steps: fmtNum(JOURNAL_DEFAULTS.kcalPer1000StepsPerKg * weight, 1), stepLenM: fmtNum(JOURNAL_DEFAULTS.strideShare.walk * (p.heightCm || JOURNAL_DEFAULTS.height) / 100, 2) };
   const def = (k) => (auto[k] ? t('tdee.journal.auto', { v: auto[k] }) : String(JOURNAL_DEFAULTS[{ baseKcal: 'base', offsetKcal: 'offset', proteinG: 'protein', fatG: 'fat', fiberG: 'fiber' }[k] || k]));
   const active = dayBudget(app, today).source === 'journal';
-  return html`<details class="card pad" open=${open}><summary class="h2i" style="--cc:var(--k-burn)"><span>${t('tdee.journal.title')}</span></summary>
-    <p class="hint" style="margin:8px 0 10px">${t('tdee.journal.hint')} ${active ? t('tdee.journal.active') : t('tdee.journal.inactive')}</p>
+  return html`<div class="card pad">
+    <p class="hint" style="margin:0 0 12px">${t('tdee.journal.hint')} ${active ? t('tdee.journal.active') : t('tdee.journal.inactive')}</p>
     <div class="grid2">
       ${JOURNAL_FIELDS.map(([k, mode, digits]) => html`<label class="fld"><span class="lbl">${t(JK + k)}</span>
         <${NumIn} mode=${mode} digits=${digits} value=${es[k]} placeholder=${def(k)} label=${t(JK + k)} onCommit=${(v) => repos.expenditureSettings.update({ [k]: v })}/></label>`)}
     </div>
-  </details>`;
+  </div>`;
 }

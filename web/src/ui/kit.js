@@ -1,12 +1,16 @@
 /* Строительные блоки экранов. Классы — из web/styles.css (дизайн-система v15–v16). */
-import { html, useEffect, useState, useRef, goBack, lockScroll } from './core.js';
+import { html, useEffect, useLayoutEffect, useState, useRef, goBack, navigate, canGoBack, prevTitle, setScreenTitle, lockScroll } from './core.js';
 import { Icon } from './icons.js';
 import { t } from '../i18n/index.js';
 
 /* Экран с большим заголовком; back — путь «назад» (показывает кнопку); navRight — кнопка справа в строке «назад» */
 export function Page({ title, icon, color, back, backLabel, right, navRight, children }) {
+  useLayoutEffect(() => { setScreenTitle(typeof title === 'string' ? title : ''); }, [title]);
+  /* подпись — экран, на который действительно вернёмся; длинное название не помещается — просто «Назад» */
+  const [prev] = useState(() => (canGoBack() ? prevTitle() || t('common.back') : null));
+  const label = prev == null ? backLabel || t('common.back') : prev.length > 18 ? t('common.back') : prev;
   return html`<div class="wrap page">
-    ${back ? html`<div class="navbar"><button class="back" onClick=${() => goBack(back)}><${Icon} name="left"/>${backLabel || t('common.back')}</button>${navRight || null}</div>` : null}
+    ${back ? html`<div class="navbar"><button class="back" onClick=${() => goBack(back)}><${Icon} name="left"/>${label}</button>${navRight || null}</div>` : null}
     <div class="top">
       <h1>${icon ? html`<span class="tbadge" style=${'background:' + color}><${Icon} name=${icon}/></span>` : null}${title}</h1>
       ${right || null}
@@ -30,7 +34,7 @@ export function List({ title, children, foot }) {
 }
 
 export function Row({ icon, color, label, sub, value, href, onClick, chevron, disabled, badge }) {
-  const go = disabled ? null : (onClick || (href ? () => { location.hash = '#' + href; } : null));
+  const go = disabled ? null : (onClick || (href ? () => navigate(href) : null));
   return html`<button class=${'lrow' + (disabled ? ' off' : '')} onClick=${go} disabled=${disabled} type="button">
     ${icon ? html`<span class="lico" style=${'--cc:' + (color || 'var(--accent)')}><${Icon} name=${icon}/></span>` : null}
     <span class="ltext"><span class="ll">${label}</span>${sub ? html`<span class="ls">${sub}</span>` : null}</span>

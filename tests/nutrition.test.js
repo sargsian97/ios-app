@@ -9,7 +9,7 @@ test('порции: граммы, штуки, неизвестная порци�
   assert.equal(servingAmount(egg, 'pc', 2), 110);
   assert.equal(servingAmount(egg, '', 150), 150);
   assert.equal(servingAmount(egg, 'g', 80), 80);
-  assert.equal(servingAmount(egg, 'nope', 3), 3);
+  assert.equal(servingAmount(egg, 'nope', 3), 0); /* раньше 3 штуки без веса считались тремя граммами */
   assert.equal(servingAmount(egg, 'pc', -1), 0);
   assert.equal(servingAmount(egg, 'pc', 'abc'), 0);
 });

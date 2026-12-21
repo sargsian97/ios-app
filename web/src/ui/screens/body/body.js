@@ -1,17 +1,18 @@
-/* Тело: тренд веса с графиком и прогнозом цели, замеры, процент жира и отношения, шаги, фото, цикл. */
+/* Тело: тренд веса с графиком и прогнозом цели, замеры, фото, процент жира и отношения, цикл. Шаги — в «Тренировке» (ui/train/steps.js). */
 import { html, useApp, useData, useState, useEffect, navigate, todayYmd, useMemo } from '../../core.js';
 import { Page, Card } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtFix, fmtDate } from '../../../i18n/index.js';
 import { DateChart } from '../../chart.js';
 import { toDisplay, unitKey } from '../../../domain/units.js';
-import { trendWeight, weightRate, forecastGoalDate, bodyFatEstimate, bodyRatios, cycleSummary, ageOn } from '../../../domain/calc/index.js';
+import { trendWeight, weightRate, forecastGoalDate, bodyFatEstimate, bodyRatios, cycleSummary, ageOn, diffDays, WEIGHT_STALE_DAYS } from '../../../domain/calc/index.js';
 import { latestMeasure, seriesOf, lastDays, dailyScale } from '../../../domain/body.js';
-import { addDays, stepsOn } from '../../../data/journal.js';
-import { WeighSheet, MeasureSheet, GoalSheet } from './sheets.js';
+import { addDays } from '../../../data/journal.js';
+import { WeighSheet, MeasureSheet } from './sheets.js';
 import { PhotoThumbs } from './photos.js';
 import { BODY_OUTLINE } from '../../train/muscle-map.js';
 import { measureLabel, fatMethodLabel } from './labels.js';
+import { MEASUREMENTS } from '../../../data/models/body.js';
 
 const PERIODS = [[7, 'body.p.7'], [14, 'body.p.14'], [30, 'body.p.30'], [90, 'body.p.90'], [0, 'body.p.all']];
 /* выноски силуэта (координаты макета 326 × 282): лента e = [cx, cy, rx, ry, поворот], линия к выноске, точка, сторона и высота выноски */
@@ -25,6 +26,14 @@ const BM_POINTS = [
 ];
 
 /* Тренд и взвешивания — для экрана и обзора */
+/* Хорошее ли изменение замера: талия — вниз, мышцы — вверх, шея и бёдра — без оценки (рост бицепса не ошибка) */
+const GROW = ['shoulders', 'chest', 'bicepsL', 'bicepsR', 'forearmL', 'forearmR', 'thighL', 'thighR', 'calfL', 'calfR'];
+function measureTone(k, d) {
+  if (d == null || !d) return '';
+  if (k === 'waist') return d < 0 ? ' dn' : ' up';
+  return GROW.includes(k) && d > 0 ? ' dn' : '';
+}
+
 /* Взвешивания и тренд; считается заново только когда меняются взвешивания или версия алгоритма */
 export function useWeight() {
   const { repos, store } = useApp();
@@ -38,8 +47,8 @@ export function useWeight() {
 }
 
 export function Body({ route }) {
-  const { repos, store } = useApp();
-  useData(['scaleEntries', 'bodyEntries', 'profile', 'dietProfile', 'goals', 'stepsEntries', 'progressPhotos', 'periodEntries']);
+  const { repos } = useApp();
+  useData(['scaleEntries', 'bodyEntries', 'profile', 'dietProfile', 'goals', 'progressPhotos', 'periodEntries']);
   const today = todayYmd();
   const profile = repos.profile.get();
   const units = profile.units;
@@ -59,10 +68,12 @@ export function Body({ route }) {
   const end = w.last ? w.last.date : today;
   const trendPts = lastDays(w.trend.map((r) => ({ x: r.date, y: toDisplay('weight', r.trend, units) })), period, end, addDays);
   const scalePts = lastDays(w.daily.map((s) => ({ x: s.date, y: toDisplay('weight', s.weightKg, units) })), period, end, addDays);
-  const rate = w.trend.length ? weightRate(w.trend) : null;
+  /* давнее взвешивание — не свежий тренд: темп и прогноз по нему не показываем */
+  const stale = w.last ? diffDays(w.last.date, today) > WEIGHT_STALE_DAYS : false;
+  const rate = w.trend.length && !stale ? weightRate(w.trend) : null;
   const change = trendPts.length > 1 ? trendPts[trendPts.length - 1].y - trendPts[0].y : null;
   let forecast = null;
-  if (goal && goal.targetWeightKg && w.trend.length) {
+  if (goal && goal.targetWeightKg && w.trend.length && !stale) {
     const reached = goal.type === 'lose' ? w.last.trend <= goal.targetWeightKg : goal.type === 'gain' ? w.last.trend >= goal.targetWeightKg : false;
     forecast = reached ? { reached: true } : { date: forecastGoalDate(w.trend, goal.targetWeightKg) };
   }
@@ -77,10 +88,6 @@ export function Body({ route }) {
   const est = profile.sex && profile.heightCm ? bodyFatEstimate({ sex: profile.sex, ageYears: age, weightKg: w.last && w.last.trend, heightCm: profile.heightCm, waistCm: waist && waist.value, neckCm: neck && neck.value, hipsCm: hips && hips.value }) : null;
   const manualFat = tileVal('bodyFatPct');
   const ratios = bodyRatios({ waistCm: waist && waist.value, heightCm: profile.heightCm, hipsCm: hips && hips.value });
-
-  /* шаги (журнал) */
-  const steps7 = Array.from({ length: 7 }, (_, i) => stepsOn(store, addDays(today, i - 6)));
-  const stepsToday = stepsOn(store, today);
 
   /* цикл */
   const showCycle = profile.sex === 'female' || repos.dietProfile.get().cycleTracking;
@@ -97,10 +104,11 @@ export function Body({ route }) {
     const v = latestMeasure(bodyEntries, k, today);
     const pts = seriesOf(bodyEntries, k).filter((p) => p.x <= today);
     const d = v && pts.length > 1 ? v.value - pts[0].y : null;
-    return { k, v, d };
+    return { k, v, d, since: pts.length ? pts[0].x : null };
   };
   const BM = BM_POINTS.map((x) => Object.assign({}, x, callout(x.k)));
-  const extra = ['chest', 'bodyFatPct'];
+  /* остальные замеры — чипами: грудь всегда, прочие — если их хоть раз вносили; процент жира — последним */
+  const extra = MEASUREMENTS.filter((k) => !BM_POINTS.some((p) => p.k === k) && (k === 'chest' || latestMeasure(bodyEntries, k, today))).concat('bodyFatPct');
 
   return html`<${Page} title=${t('body.title')}
       right=${html`<button class="ghost hist" onClick=${() => navigate('/body/history')}>${t('body.history')}</button>`}>
@@ -116,9 +124,9 @@ export function Body({ route }) {
       <div class="wstats">
         <div><b class=${change != null && goal && ((goal.type === 'lose' && change < 0) || (goal.type === 'gain' && change > 0)) ? 'dn' : ''}>${change == null ? '—' : (change > 0 ? '+' : change < 0 ? '−' : '') + fmtNum(Math.abs(change), 1)}</b><span>${t('body.changeFor', { p: t(PERIODS.find((x) => x[0] === period)[1]) })}</span></div>
         <div><b>${rate == null ? '—' : (rate > 0 ? '+' : rate < 0 ? '−' : '') + fmtNum(Math.abs(toDisplay('weight', rate, units)), 2)}</b><span>${t('body.perWeek', { u: wu })}</span></div>
-        <div><button class="linkish" onClick=${() => setSheet({ kind: 'goal' })}><b class="gl">${goal && goal.targetWeightKg ? dw(goal.targetWeightKg) : '—'}</b><span>${t('body.goal')}</span></button></div>
+        <div><button class="linkish" onClick=${() => navigate('/more/goal')}><b class="gl">${goal && goal.targetWeightKg ? dw(goal.targetWeightKg) : '—'}</b><span>${t('body.goal')}</span></button></div>
       </div>
-      ${forecast ? html`<div class="banner forecast">${forecast.reached ? t('body.reached') : forecast.date ? t('body.forecast', { d: fmtDate(forecast.date, 'full') }) : t('body.noForecast')}</div>` : html`<button class="linkbtn" onClick=${() => setSheet({ kind: 'goal' })}>${t('body.setGoal')}</button>`}
+      ${stale ? html`<div class="banner forecast">${t('body.stale', { count: diffDays(w.last.date, today) })}</div>` : forecast ? html`<div class="banner forecast">${forecast.reached ? t('body.reached') : forecast.date ? t('body.forecast', { d: fmtDate(forecast.date, 'full') }) : t('body.noForecast')}</div>` : html`<button class="linkbtn" onClick=${() => navigate('/more/goal')}>${t('body.setGoal')}</button>`}
     </div>
 
     <div class="card bchart">
@@ -143,13 +151,20 @@ export function Body({ route }) {
         ${BM.map((x) => html`<button class=${'mtile bm-c' + (x.side === 'l' ? ' bm-l' : ' bm-r') + (metric === x.k ? ' on' : '')} style=${'top:' + (x.top / 282 * 100).toFixed(1) + '%'} onClick=${() => setMetric(metric === x.k ? 'weight' : x.k)}>
           <span class="mt-l">${measureLabel(x.k).replace(/\s*\(.*\)$/, '')}</span>
           <span class="mt-v"><b>${x.v ? dl(x.v.value) : '—'}</b>${x.v ? html`<small>${lu}</small>` : null}</span>
-          ${x.v ? html`<span class=${'mt-d' + (x.d == null ? '' : x.d < 0 ? ' dn' : x.d > 0 ? ' up' : '')}>${x.d == null ? fmtDate(x.v.date) : t('body.sinceFirst', { v: (x.d > 0 ? '+' : x.d < 0 ? '−' : '±') + dl(Math.abs(x.d)) })}</span>` : null}
+          ${x.v ? html`<span class=${'mt-d' + measureTone(x.k, x.d)}>${x.d == null ? fmtDate(x.v.date) : t('body.sinceDate', { v: (x.d > 0 ? '+' : x.d < 0 ? '−' : '±') + dl(Math.abs(x.d)), d: fmtDate(x.since) })}</span>` : null}
         </button>`)}
       </div>
       <div class="bm-more">${extra.map((k) => { const v = tileVal(k); const isFat = k === 'bodyFatPct';
         return html`<button class=${'chip' + (metric === k ? ' on' : '')} onClick=${() => setMetric(metric === k ? 'weight' : k)}>${measureLabel(k)}${v ? ' · ' + (isFat ? fmtNum(v.value, 1) + ' %' : dl(v.value) + ' ' + lu) : ''}</button>`; })}</div>
       <div class="bm-foot">${lastFull ? t('body.lastFull', { d: fmtDate(lastFull, 'dm') }) : t('body.noData')}</div>
     </section>
+
+    <div class="card pad bphoto">
+      <div class="row bp-h"><span class="bp-i"><${Icon} name="camera"/></span>
+        <span class="ltext"><b>${t('body.photos')}</b><span class="ls">${t('body.photos.sub')}</span></span>
+        <button class="ghost" aria-label=${t('body.photos.all')} onClick=${() => navigate('/body/photos')}><${Icon} name="right"/></button></div>
+      <${PhotoThumbs} limit=${4}/>
+    </div>
 
     <${Card} title=${t('body.fat')} icon="target" color="var(--k-body)">
       <div class="kv"><span>${t('body.fat.manual')}</span><span>${manualFat ? fmtNum(manualFat.value, 1) + ' % · ' + fmtDate(manualFat.date) : '—'}</span></div>
@@ -159,15 +174,6 @@ export function Body({ route }) {
       <div class="kv"><span>${t('body.ratio.whr')}</span><span>${ratios.waistToHip != null ? fmtNum(ratios.waistToHip, 2) : '—'}</span></div>
       <div class="hint">${t('body.ratio.hint')}</div>
     <//>
-
-    <${StepsCard} today=${today} stepsToday=${stepsToday} steps7=${steps7} onSave=${(v) => saveSteps(repos, today, v)}/>
-
-    <div class="card pad bphoto">
-      <div class="row bp-h"><span class="bp-i"><${Icon} name="camera"/></span>
-        <span class="ltext"><b>${t('body.photos')}</b><span class="ls">${t('body.photos.sub')}</span></span>
-        <button class="ghost" aria-label=${t('body.photos.all')} onClick=${() => navigate('/body/photos')}><${Icon} name="right"/></button></div>
-      <${PhotoThumbs} limit=${4}/>
-    </div>
 
     ${showCycle ? html`<${Card} title=${t('body.cycle')} icon="heart" color="#FF2D55">
       ${cyc && cyc.known ? html`<div class="kv"><span>${t('body.cycle.day')}</span><span>${cyc.cycleDay}${cyc.inPeriod ? ' · ' + t('body.cycle.inPeriod') : ''}</span></div>
@@ -179,34 +185,5 @@ export function Body({ route }) {
 
     <${WeighSheet} open=${sheet && sheet.kind === 'weigh'} entry=${sheet && sheet.entry} onClose=${() => setSheet(null)}/>
     <${MeasureSheet} open=${sheet && sheet.kind === 'measure'} date=${(sheet && sheet.date) || today} onClose=${() => setSheet(null)}/>
-    <${GoalSheet} open=${sheet && sheet.kind === 'goal'} trendKg=${w.last && w.last.trend} onClose=${() => setSheet(null)}/>
   <//>`;
-}
-
-/* Шаги за день: одна запись на дату; пусто — удалить */
-export function saveSteps(repos, date, steps) {
-  if (steps == null) return repos.stepsEntry.get(date) ? repos.stepsEntry.remove(date) : null;
-  const cur = repos.stepsEntry.get(date);
-  return repos.stepsEntry.save(Object.assign({}, cur || { id: date, date, source: 'manual' }, { steps }));
-}
-
-function StepsCard({ today, stepsToday, steps7, onSave }) {
-  const [v, setV] = useState(null);
-  const cur = v != null ? v : (stepsToday != null ? String(stepsToday) : '');
-  const known = steps7.filter((x) => x != null);
-  const avg = known.length ? Math.round(known.reduce((a, x) => a + x, 0) / known.length) : null;
-  const mx = Math.max(1, ...steps7.map((x) => x || 0));
-  return html`<div class="card pad bsteps">
-    <h2 class="h2i" style="--cc:var(--k-steps)"><${Icon} name="steps"/><span class="grow">${t('body.steps')}</span>${avg != null ? html`<small>${t('body.steps.avg', { n: fmtNum(avg) })}</small>` : null}</h2>
-    <label class="bs-in">
-      <input inputmode="numeric" placeholder=${t('body.steps.ph')} value=${cur} aria-label=${t('body.steps.today')} onInput=${(e) => setV(e.currentTarget.value)}
-        onBlur=${() => { if (v != null) { const n = Math.round(Number(String(v).replace(/\s/g, ''))); onSave(v.trim() === '' ? null : isFinite(n) && n >= 0 ? n : null); setV(null); } }}/>
-      <span>${t('body.steps.today')}</span>
-    </label>
-    <div class="tw-chart bs-chart">
-      <div class="nw-bars" role="img" aria-label=${t('body.steps.aria')}>${steps7.map((x, i) => html`<i class=${x ? 'hit' : i === 6 ? 'tod' : 'z'} style=${x ? 'height:' + Math.max(8, x / mx * 100).toFixed(1) + '%' : null}></i>`)}</div>
-      <div class="nw-days7">${steps7.map((_, i) => html`<span class=${i === 6 ? 'on' : ''}>${Number(addDays(today, i - 6).slice(8))}</span>`)}</div>
-    </div>
-    <div class="hint">${t('body.steps.hint')}</div>
-  </div>`;
 }

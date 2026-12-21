@@ -16,7 +16,8 @@ export function EnergyBalance({ today }) {
   const [mode, setMode] = useState('targets');
   const from = addDays(today, -29);
   const dates = Array.from({ length: 30 }, (_, i) => addDays(from, i));
-  const intake = dates.map((d) => ({ x: d, y: dayTotals(repos.foodEntry.byDate(d), repos.dayEntry.get(d)).kcal || 0 })).filter((p) => p.y > 0);
+  /* сегодняшний день ещё идёт — в столбики и среднее не входит */
+  const intake = dates.filter((d) => d < today).map((d) => ({ x: d, y: dayTotals(repos.foodEntry.byDate(d), repos.dayEntry.get(d)).kcal || 0 })).filter((p) => p.y > 0);
   if (!intake.length) return null;
   const second = mode === 'targets'
     ? { key: 'target', label: t('dash.eb.target'), kind: 'dash', color: 'var(--k-plan)', points: dates.map((d) => ({ x: d, y: (dayBudget(app, d) || {}).kcal })).filter((p) => p.y > 0) }

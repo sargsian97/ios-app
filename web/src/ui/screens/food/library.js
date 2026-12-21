@@ -3,7 +3,7 @@ import { html, useApp, useData, useState, navigate, todayYmd } from '../../core.
 import { Page, Card, List, Row, Segmented, Toggle, Field } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { useEnergy, per100Text, addDays } from '../../food/parts.js';
+import { useEnergy, per100Text, perText, addDays } from '../../food/parts.js';
 import { sourceLabel } from '../../food/labels.js';
 import { dayTotals } from '../../../domain/nutrition.js';
 
@@ -18,7 +18,7 @@ export function FoodLibrary() {
   if (tab === 'fav') {
     list = repos.favorite.list().sort((a, b) => a.order - b.order).map((f) => ({ fav: f, doc: f.ref.kind === 'recipe' ? repos.recipe.get(f.ref.id) : repos.food.get(f.ref.id), kind: f.ref.kind })).filter((x) => x.doc);
   } else {
-    list = repos.food.list((f) => !f.archived && (tab === 'mine' ? ['user', 'legacy', 'ai'].includes(f.source) : ['off', 'usda'].includes(f.source)))
+    list = repos.food.list((f) => !f.archived && (tab === 'mine' ? ['user', 'legacy', 'ai'].includes(f.source) : ['off', 'usda', 'basic'].includes(f.source)))
       .sort((a, b) => a.name.localeCompare(b.name)).map((doc) => ({ doc, kind: 'food' }));
   }
   if (s) list = list.filter((x) => (x.doc.name + ' ' + (x.doc.brand || '')).toLowerCase().includes(s));
@@ -27,7 +27,7 @@ export function FoodLibrary() {
     <${Segmented} value=${tab} onChange=${setTab} options=${[['mine', t('food.lib.mine')], ['saved', t('food.lib.saved')], ['fav', t('food.tab.fav')]]}/>
     <div class="searchbox" style="margin-top:12px"><${Icon} name="search"/><input type="search" placeholder=${t('food.lib.search')} value=${q} onInput=${(e) => setQ(e.currentTarget.value)}/></div>
     ${list.length ? html`<div class="list results">${list.map((x) => html`<button class="lrow rrow" onClick=${() => navigate(x.kind === 'recipe' ? '/food/recipe/' + x.doc.id : '/food/item/' + x.doc.id)}>
-      <span class="ltext"><span class="ll">${x.fav ? '★ ' : ''}${x.doc.name}</span><span class="ls">${x.kind === 'recipe' ? t('food.recipe.badge') : (x.doc.brand ? x.doc.brand + ' · ' : '') + per100Text(x.doc.nutrients, energy)}</span></span>
+      <span class="ltext"><span class="ll">${x.fav ? '★ ' : ''}${x.doc.name}</span><span class="ls">${x.kind === 'recipe' ? t('food.recipe.badge') : (x.doc.brand ? x.doc.brand + ' · ' : '') + per100Text(x.doc.nutrients, energy) + ' ' + perText(x.doc)}</span></span>
       ${x.doc.source && !['user', 'legacy'].includes(x.doc.source) ? html`<span class="lbadge">${sourceLabel(x.doc.source)}</span>` : null}
       <${Icon} name="right" cls="chev"/></button>`)}</div>` : html`<div class="card pad empty">${t('food.lib.empty')}</div>`}
     <div class="hint" style="margin:0 6px">${t('food.lib.hint')}</div>

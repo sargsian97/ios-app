@@ -32,7 +32,7 @@ test('адаптивный расход уходит вверх при дефи�
   assert.equal(r.current.status, 'ok');
   assert.ok(r.current.tdee > 2600, String(r.current.tdee));
   const avg = periodAverages(r.balance, { from: '2026-09-24', to: '2026-09-30' });
-  assert.equal(avg.days, 7);
+  assert.equal(avg.days, 6); /* сегодняшний день ещё идёт и в средние не входит */
   assert.equal(Math.round(avg.intake), 2200);
   assert.ok(avg.balance < 0);
 });

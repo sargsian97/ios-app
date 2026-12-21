@@ -3,14 +3,15 @@
    карточка «КБЖУ на 100 г → граммы → записать», «тарелка» для нескольких продуктов,
    «Быстро» — свой продукт по названию (ИИ заполняет КБЖУ, правка, «Сохранить»), штрихкод, фото еды через ИИ. */
 import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd, takeKeyboard, keyboardSoon } from '../../core.js';
-import { Sheet, Field, Toggle, SearchBox, Stepper } from '../../kit.js';
+import { Sheet, Field, Toggle, SearchBox, Stepper, Segmented } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
-import { useEnergy, num, nowTime, per100Text, macroLine, amountText, Spinner, MEALS, MEAL_KEY } from '../../food/parts.js';
+import { useEnergy, num, nowTime, per100Text, macroLine, amountText, countText, perText, unitName, Spinner, MEALS, MEAL_KEY } from '../../food/parts.js';
 import { usePlate, plate } from '../../food/plate.js';
 import { dayBudget } from '../../food/budget.js';
-import { searchLocal, searchOnline, saveOnlineFood, recipeSummary, findBarcode, getUsdaKey, loadBasic, basicCache, searchBasic, saveBasicFood, savedBasicIds } from '../../../services/foodsearch/index.js';
-import { foodNutrients, servingAmount, recipePortion, dayTotals, recentItems, kcalFromMacros, quickFoodNutrients, hourlyGoTos, historyMatches, mealOf, mealDefaultTime, lastPortionOf, defaultPortion } from '../../../domain/nutrition.js';
+import { dayPath } from './diary.js';
+import { searchLocal, searchOnline, saveOnlineFood, recipeSummary, findBarcode, getUsdaKey, loadBasic, basicCache, searchBasic, saveBasicFood, savedBasicIds, basicToFood } from '../../../services/foodsearch/index.js';
+import { foodNutrients, servingAmount, servingUnit, usableServings, baseUnit, foodFromBasis, recipePortion, dayTotals, recentItems, kcalFromMacros, quickFoodNutrients, hourlyGoTos, historyMatches, mealOf, mealDefaultTime, lastPortionOf, defaultPortion } from '../../../domain/nutrition.js';
 import { addDays } from '../../../domain/calc/index.js';
 import { scaleNutrients, roundNutrients } from '../../../data/models/nutrients.js';
 import { uid } from '../../../data/ids.js';
@@ -26,7 +27,7 @@ const FILTERS = [['all', 'food.tab.all'], ['fav', 'food.tab.fav'], ['mine', 'foo
 
 /* Запись дневника из элемента тарелки */
 function entryFrom(item, date, time, meal) {
-  return { id: uid(), date, time, meal: meal || null, ref: item.ref, name: item.name, amount: item.amount ?? null, unit: item.unit === 'ml' ? 'ml' : 'g', servingId: item.servingId || '', quantity: item.quantity ?? null, nutrients: roundNutrients(item.nutrients, 2) };
+  return { id: uid(), date, time, meal: meal || null, ref: item.ref, name: item.name, amount: item.amount ?? null, unit: ['ml', 'piece'].includes(item.unit) ? item.unit : 'g', servingId: item.servingId || '', servingLabel: item.servingLabel || '', quantity: item.quantity ?? null, nutrients: roundNutrients(item.nutrients, 2) };
 }
 
 /* Записать элементы в дневник; возвращает id записей (для «Отменить») */
@@ -56,9 +57,9 @@ function portionItem(repos, kind, doc, portion) {
     const amount = servings ? (s.totals.weight > 0 ? Math.round(s.totals.weight / (doc.servings || 1) * v) : null) : v;
     return { ref: { kind: 'recipe', id: doc.id }, name: doc.name, amount, servingId: servings ? 'serving' : '', quantity: servings ? v : null, nutrients: n };
   }
-  const sid = portion.servingId && (doc.servings || []).some((s) => s.id === portion.servingId) ? portion.servingId : '';
-  const amount = sid ? servingAmount(doc, sid, portion.quantity ?? 1) : (portion.amount || defaultPortion(doc).amount);
-  return { ref: { kind: 'food', id: doc.id }, name: doc.name, amount, unit: doc.base && doc.base.unit === 'ml' ? 'ml' : 'g', servingId: sid, quantity: sid ? (portion.quantity ?? 1) : null, nutrients: foodNutrients(doc, amount) };
+  const serving = usableServings(doc).find((s) => s.id === portion.servingId) || null;
+  const amount = serving ? servingAmount(doc, serving.id, portion.quantity ?? 1) : (portion.amount ?? defaultPortion(doc).amount);
+  return { ref: { kind: 'food', id: doc.id }, name: doc.name, amount, unit: baseUnit(doc), servingId: serving ? serving.id : '', servingLabel: serving ? serving.label : '', quantity: serving ? (portion.quantity ?? 1) : null, nutrients: foodNutrients(doc, amount) };
 }
 
 export function FoodAdd({ route }) {
@@ -91,7 +92,7 @@ export function FoodAdd({ route }) {
     const o = route.query.open;
     if (o === 'quick') setQuick(true); else if (o === 'photo') setPhoto(true); else if (o === 'scan') setScan(true);
     if (route.query.tab) setFilter(route.query.tab === 'history' ? 'history' : 'all');
-    if (o || route.query.tab) navigate('/food/add?d=' + date + '&m=' + meal + (route.query.t ? '&t=' + route.query.t : ''), { replace: true });
+    if (o || route.query.tab) navigate('/food/add?m=' + meal + (today ? '' : '&d=' + date) + (route.query.t ? '&t=' + route.query.t : ''), { replace: true });
   }, [route.query.open, route.query.tab]);
 
   /* встроенная таблица базовых продуктов грузится один раз (в офлайн-кэше) */
@@ -136,7 +137,7 @@ export function FoodAdd({ route }) {
   async function logNow(items) {
     await logItems(app, items, date, time, { meal });
     plate.clear();
-    navigate('/food?d=' + date, { replace: true });
+    goBack(dayPath(date));
   }
 
   const all = repos.foodEntry.list();
@@ -145,11 +146,11 @@ export function FoodAdd({ route }) {
     if (r.kind === 'history') {
       const e = r.entry;
       const doc = e.ref && e.ref.kind === 'food' ? repos.food.get(e.ref.id) : e.ref && e.ref.kind === 'recipe' ? repos.recipe.get(e.ref.id) : null;
-      if (doc) return portionItem(repos, e.ref.kind, doc, { servingId: e.servingId, quantity: e.quantity, amount: e.amount });
+      if (doc) return portionItem(repos, e.ref.kind, doc, usePast(doc, e.ref.kind, e) ? { servingId: e.servingId, quantity: e.quantity, amount: e.amount } : defaultPortion(doc));
       return { ref: e.ref, name: e.name, amount: e.amount, unit: e.unit, servingId: e.servingId, quantity: e.quantity, nutrients: e.nutrients };
     }
     const last = lastPortionOf(all, { ref: { kind: r.kind, id: r.doc.id } });
-    const portion = last && (last.amount || last.servingId) ? last : (r.kind === 'recipe' ? { servingId: 'serving', quantity: 1 } : defaultPortion(r.doc));
+    const portion = usePast(r.doc, r.kind, last) ? last : (r.kind === 'recipe' ? { servingId: 'serving', quantity: 1 } : defaultPortion(r.doc));
     return portionItem(repos, r.kind, r.doc, portion);
   }
   /* «+» на строке: записать сразу, остаться на экране, предложить отменить */
@@ -158,10 +159,15 @@ export function FoodAdd({ route }) {
     if (!it || !it.nutrients) return;
     const ids = await logItems(app, [it], date, time, { meal });
     toast({
-      text: t('food.logged', { m: t(MEAL_KEY[meal]), name: it.name, k: energy.fmt(it.nutrients.kcal), u: energy.unit }),
+      text: t('food.logged', { m: t(MEAL_KEY[meal]), name: it.name, a: amountText(it), k: energy.fmt(it.nutrients.kcal), u: energy.unit }).replace(' ·  · ', ' · '),
       action: { label: t('common.undo'), run: () => store.batch(ids.map((id) => repos.foodEntry.removeOp(id))) }
     });
     setQ('');
+  }
+  /* что запишет «+»: «1 шт», «150 г» */
+  function portionHint(r) {
+    if (r.kind === 'basic') { const f = basicToFood(r.item), p = defaultPortion(f); return shortPortion({ amount: p.amount, unit: baseUnit(f), servingId: p.servingId, quantity: p.quantity, servingLabel: (usableServings(f).find((s) => s.id === p.servingId) || {}).label }); }
+    return shortPortion(itemFor(r));
   }
   function openRow(r) {
     if (r.kind === 'history') {
@@ -214,7 +220,7 @@ export function FoodAdd({ route }) {
   return html`<div class="wrap page addpage">
     <div class="grab" aria-hidden="true"></div>
     <div class="addhead">
-      <button class="ghost" aria-label=${t('common.close')} onClick=${() => goBack('/food?d=' + date)}><${Icon} name="close"/></button>
+      <button class="ghost" aria-label=${t('common.close')} onClick=${() => goBack(dayPath(date))}><${Icon} name="close"/></button>
       <h1>${t('food.add.title')}</h1>
       <div class="addmeta">
         <label class="mealchip" style=${'--mc:' + mealColor}><span>${t(MEAL_KEY[meal])}</span><${Icon} name="right" size=${14}/>
@@ -233,7 +239,7 @@ export function FoodAdd({ route }) {
 
     ${blocks.map((b) => html`${b.title ? html`<div class="ltitle">${b.title}</div>` : null}
       <div class=${'list' + (b.results ? ' results' : '')}>
-        ${b.rows.length ? b.rows.map((r) => html`<${ResultRow} r=${r} energy=${energy} onTap=${() => (r.kind === 'basic' ? pickBasic(r.item, false) : openRow(r))} onQuick=${() => (r.kind === 'basic' ? pickBasic(r.item, true) : quickLog(r))}/>`) : html`<div class="empty">${b.empty || ''}</div>`}
+        ${b.rows.length ? b.rows.map((r) => html`<${ResultRow} r=${r} portion=${portionHint(r)} energy=${energy} onTap=${() => (r.kind === 'basic' ? pickBasic(r.item, false) : openRow(r))} onQuick=${() => (r.kind === 'basic' ? pickBasic(r.item, true) : quickLog(r))}/>`) : html`<div class="empty">${b.empty || ''}</div>`}
       </div>`)}
 
     ${online.q && online.q === s ? html`<${OnlineResults} online=${online} energy=${energy} onPick=${pickOnline}/>` : null}
@@ -265,7 +271,7 @@ export function FoodAdd({ route }) {
 }
 
 /* Строка выдачи: тело — карточка с граммами, «+» — записать прошлую порцию сразу */
-function ResultRow({ r, energy, onTap, onQuick }) {
+function ResultRow({ r, portion, energy, onTap, onQuick }) {
   const { repos } = useApp();
   let name, sub, badge = null;
   if (r.kind === 'basic') {
@@ -276,7 +282,7 @@ function ResultRow({ r, energy, onTap, onQuick }) {
   } else if (r.kind === 'history') {
     const e = r.entry;
     name = e.name || t('food.quick.name');
-    sub = (e.amount ? amountText(e) + ' · ' : '') + energy.fmt(e.nutrients.kcal) + ' ' + energy.unit + ' · ' + macroLine(e.nutrients);
+    sub = energy.fmt(e.nutrients.kcal) + ' ' + energy.unit + ' · ' + macroLine(e.nutrients);
     if (e.ref && e.ref.kind === 'recipe') badge = t('food.recipe.badge');
   } else {
     const doc = r.doc;
@@ -286,13 +292,13 @@ function ResultRow({ r, energy, onTap, onQuick }) {
       sub = s.per100.kcal != null ? per100Text(s.per100, energy) + ' ' + t('food.per100') : t('food.recipe.servingsN', { count: doc.servings || 1 });
       badge = t('food.recipe.badge');
     } else {
-      sub = (doc.brand ? doc.brand + ' · ' : '') + per100Text(doc.nutrients, energy) + ' ' + (doc.base && doc.base.unit === 'ml' ? t('food.per100ml') : t('food.per100'));
+      sub = (doc.brand ? doc.brand + ' · ' : '') + per100Text(doc.nutrients, energy) + ' ' + perText(doc);
       if (doc.source && doc.source !== 'user' && doc.source !== 'legacy') badge = sourceLabel(doc.source);
     }
   }
   return html`<div class="lrow rrow">
     <button class="rbody" onClick=${onTap}><span class="ll">${name}${badge ? html` <span class="lbadge">${badge}</span>` : null}</span><span class="ls">${sub}</span></button>
-    <button class="radd" aria-label=${t('food.quickLog', { name })} onClick=${onQuick}><${Icon} name="plus"/></button>
+    <button class="radd" aria-label=${t('food.quickLog', { name: portion ? name + ', ' + portion : name })} onClick=${onQuick}><${Icon} name="plus" size=${16}/>${portion ? html`<span>${portion}</span>` : null}</button>
   </div>`;
 }
 
@@ -314,6 +320,21 @@ function OnlineResults({ online, energy, onPick }) {
 
 /* ---------- карточка продукта: КБЖУ на 100 г → граммы → записать ---------- */
 const PRESETS = [50, 100, 150, 200, 250];
+const COUNT_PRESETS = [0.5, 1, 2, 3, 4];
+
+/* Прошлая порция годится, если продукт с тех пор меряется так же: иначе «150» граммов стали бы 150 штуками */
+function usePast(doc, kind, p) {
+  if (!p || !(p.amount || p.servingId)) return false;
+  return kind === 'recipe' || (p.unit === 'piece') === (baseUnit(doc) === 'piece');
+}
+
+/* Коротко для кнопки «+»: «1 шт», «2 ломтик», «150 г» */
+function shortPortion(it) {
+  if (!it) return '';
+  if (it.servingId === 'serving' && it.ref && it.ref.kind === 'recipe') return t('food.recipe.servingsN', { count: it.quantity || 1 });
+  if (it.servingId && it.servingLabel) return countText(it.quantity ?? 1, it.servingLabel);
+  return it.amount ? fmtNum(it.amount, it.unit === 'piece' ? 2 : 0) + ' ' + unitName(it.unit) : '';
+}
 
 export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOnly }) {
   const app = useApp();
@@ -329,14 +350,14 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
     if (!item) return;
     if (item.kind === 'quick') { setQty(item.entry.amount || null); setMore(false); return; }
     const doc = item.doc;
-    const pr = item.preset && (item.preset.amount || item.preset.servingId) ? item.preset : (last && (last.amount || last.servingId) ? last : null);
+    const pr = [item.preset, last].find((x) => usePast(doc, item.kind, x)) || null;
     if (item.kind === 'recipe') {
       const servings = !pr || pr.servingId === 'serving' || pr.amount == null;
       setMode(servings ? 'servings' : 'grams'); setQty(servings ? (pr && pr.quantity != null ? pr.quantity : 1) : pr.amount); setServingId('');
     } else {
       const d = pr || defaultPortion(doc);
-      const sid = d.servingId && (doc.servings || []).some((s) => s.id === d.servingId) ? d.servingId : '';
-      setServingId(sid); setQty(sid ? (d.quantity ?? 1) : (d.amount || 100));
+      const sid = usableServings(doc).some((s) => s.id === d.servingId) ? d.servingId : '';
+      setServingId(sid); setQty(sid ? (d.quantity ?? 1) : (d.amount || defaultPortion(doc).amount));
     }
     setMore(false);
   }, [item]);
@@ -349,7 +370,7 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
     const scaled = e.amount > 0 && qty > 0 && qty !== e.amount ? roundNutrients(scaleNutrients(e.nutrients, qty / e.amount), 2) : e.nutrients;
     const it = { ref: { kind: 'quick', id: null }, name: e.name, nutrients: scaled, amount: e.amount ? qty : null, unit: e.unit };
     return html`<${Sheet} open=${true} onClose=${onClose} title=${e.name || t('food.quick.name')}>
-      ${e.amount ? html`<${Stepper} big=${true} value=${qty} onChange=${setQty} step=${10} digits=${0} unit=${e.unit === 'ml' ? t('unit.ml') : t('unit.g')} label=${t('food.grams')} onEnter=${() => onLog(it)}/>` : null}
+      ${e.amount ? html`<${Stepper} big=${true} value=${qty} onChange=${setQty} step=${e.unit === 'piece' ? 1 : 10} digits=${e.unit === 'piece' ? 2 : 0} unit=${unitName(e.unit)} label=${e.unit === 'piece' ? t('food.qty') : t('food.grams')} onEnter=${() => onLog(it)}/>` : null}
       <div class="pcard"><div class="pc-k"><b>${energy.fmt(scaled.kcal)}</b><small>${energy.unit}</small></div><div class="pc-m">${macroLine(scaled)}</div></div>
       <button class="primary" style="width:100%;margin-top:12px" onClick=${() => onLog(it)}>${logLabel}</button>
       ${pickOnly ? null : html`<div class="linkrow"><button class="linkbtn" onClick=${() => onPlate(it)}>${t('food.toPlate')}</button></div>`}
@@ -357,7 +378,7 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
   }
 
   const doc = item.doc;
-  const v = qty == null ? 0 : qty;
+  const v = qty > 0 ? qty : 0;
   let it, per100, unit;
   if (item.kind === 'recipe') {
     const s = recipeSummary(repos, doc);
@@ -367,43 +388,50 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
   } else {
     it = portionItem(repos, 'food', doc, servingId ? { servingId, quantity: v } : { servingId: '', amount: v });
     per100 = doc.nutrients;
-    unit = doc.base && doc.base.unit === 'ml' ? t('unit.ml') : t('unit.g');
+    unit = unitName(baseUnit(doc));
   }
   const n = it.nutrients;
-  const grams = item.kind === 'food' && !servingId || item.kind === 'recipe' && mode === 'grams';
+  const servings = item.kind === 'food' ? usableServings(doc) : [];
+  const serving = servings.find((s) => s.id === servingId) || null;
+  /* считаем штуками (или порциями) или вес / объём */
+  const counted = item.kind === 'recipe' ? mode !== 'grams' : !!serving || baseUnit(doc) === 'piece';
+  const grams = !counted;
+  const submit = () => { if (v > 0) onLog(it); };
   const fav = repos.favorite.list((f) => f.ref.id === doc.id && f.ref.kind === item.kind)[0];
   const toggleFav = () => (fav ? repos.favorite.remove(fav.id) : repos.favorite.create({ ref: { kind: item.kind, id: doc.id }, servingId, amount: it.amount, order: repos.favorite.count() }));
   const budget = date ? dayBudget(app, date) : { kcal: 0 };
-  const eaten = date ? dayTotals(repos.foodEntry.byDate(date)).kcal || 0 : 0;
+  const eaten = date ? dayTotals(repos.foodEntry.byDate(date), repos.dayEntry.get(date)).kcal || 0 : 0;
   const after = budget.kcal ? budget.kcal - eaten - (n.kcal || 0) : null;
-  const lastAmount = last && grams && (item.kind === 'food' ? !last.servingId && last.amount : last.servingId !== 'serving' && last.amount) ? last.amount : null;
-  const presets = grams ? [lastAmount ? ['last', lastAmount] : null].concat(PRESETS.filter((x) => x !== lastAmount).map((x) => [String(x), x])).filter(Boolean) : [];
-  const per100Label = item.kind === 'recipe' && per100 !== null && recipeSummary(repos, doc).per100.kcal == null ? t('food.recipe.oneServing') : (doc.base && doc.base.unit === 'ml' ? t('food.per100ml') : t('food.per100'));
+  const lastAmount = last && grams && (item.kind === 'food' ? !last.servingId && last.unit !== 'piece' && last.amount : last.servingId !== 'serving' && last.amount) ? last.amount : null;
+  const presets = counted ? COUNT_PRESETS.map((x) => [String(x), x]) : [lastAmount ? ['last', lastAmount] : null].concat(PRESETS.filter((x) => x !== lastAmount).map((x) => [String(x), x])).filter(Boolean);
+  const per100Label = item.kind === 'recipe' ? (recipeSummary(repos, doc).per100.kcal == null ? t('food.recipe.oneServing') : t('food.per100')) : perText(doc);
   const src = doc.source && doc.source !== 'user' && doc.source !== 'legacy' ? sourceLabel(doc.source) : null;
 
   return html`<${Sheet} open=${true} onClose=${onClose} title=${doc.name}>
     ${doc.brand || src || doc.note ? html`<div class="hint" style="margin:-8px 0 10px">${[doc.brand, src === t('food.src.basic') ? t('food.basic.label') + ' · ' + src : src, doc.note].filter(Boolean).join(' · ')}</div>` : null}
     <div class="per100"><span>${per100Label}</span><span><b>${energy.fmt(per100.kcal)}</b> ${energy.unit}</span>
-      <span>${t('food.macro.p').slice(0, 1)} <b>${fmtNum(per100.protein || 0, 1)}</b></span><span>${t('food.macro.f').slice(0, 1)} <b>${fmtNum(per100.fat || 0, 1)}</b></span><span>${t('food.macro.c').slice(0, 1)} <b>${fmtNum(per100.carbs || 0, 1)}</b></span></div>
+      <span>${t('food.macro.p').slice(0, 1)} <b>${fmtNum(per100.protein || 0, 1)}</b></span><span>${t('food.macro.f').slice(0, 1)} <b>${fmtNum(per100.fat || 0, 1)}</b></span><span>${t('food.macro.c').slice(0, 1)} <b>${fmtNum(per100.carbs || 0, 1)}</b></span>${per100.fiber != null ? html`<span>${t('food.fibAbbr')} <b>${fmtNum(per100.fiber, 1)}</b></span>` : null}</div>
     ${item.kind === 'recipe' ? html`<div class="pills" style="margin:0 0 12px">
         <button class=${'pill' + (mode === 'servings' ? ' on' : '')} onClick=${() => { setMode('servings'); setQty(1); }}>${t('food.recipe.servings')}</button>
         <button class=${'pill' + (mode === 'grams' ? ' on' : '')} onClick=${() => { setMode('grams'); setQty(100); }}>${t('food.recipe.grams')}</button>
       </div>`
-      : (doc.servings || []).length ? html`<div class="chips">
-        <button class=${'chip' + (!servingId ? ' on' : '')} onClick=${() => { setServingId(''); setQty(it.amount || 100); }}>${unit}</button>
-        ${(doc.servings || []).map((s) => html`<button class=${'chip' + (servingId === s.id ? ' on' : '')} onClick=${() => { setServingId(s.id); setQty(1); }}>${s.label}${s.amount ? ' · ' + fmtNum(s.amount) + ' ' + unit : ''}</button>`)}
+      : servings.length ? html`<div class="chips" role="radiogroup" aria-label=${t('food.unitPick')}>
+        ${servings.map((s) => html`<button role="radio" aria-checked=${servingId === s.id} class=${'chip' + (servingId === s.id ? ' on' : '')} onClick=${() => { if (servingId !== s.id) { setServingId(s.id); setQty(1); } }}>${s.label} · ${fmtNum(s.amount)} ${unit}</button>`)}
+        <button role="radio" aria-checked=${!servingId} class=${'chip' + (!servingId ? ' on' : '')} onClick=${() => { if (servingId) { setServingId(''); setQty(it.amount || defaultPortion(doc).amount); } }}>${baseUnit(doc) === 'ml' ? t('food.inMl') : t('food.inGrams')}</button>
       </div>` : null}
-    <${Stepper} big=${true} value=${qty} onChange=${setQty} step=${grams ? 10 : 0.5} min=${0} digits=${grams ? 0 : 1} unit=${grams ? unit : ''} label=${grams ? t('food.grams') : t('food.qty')} onEnter=${() => onLog(it)}/>
-    ${!grams ? html`<div class="hint" style="text-align:center;margin-top:4px">${servingId ? '= ' + fmtNum(it.amount) + ' ' + unit : t('food.recipe.servingHint', { n: fmtNum(doc.servings) })}</div>` : null}
-    ${presets.length ? html`<div class="presets">${presets.map(([k, val]) => html`<button class=${'chip' + (qty === val ? ' on' : '')} onClick=${() => setQty(val)}>${k === 'last' ? t('food.preset.last', { v: fmtNum(val) }) : fmtNum(val)}</button>`)}</div>` : null}
+    <${Stepper} big=${true} value=${qty} onChange=${setQty} step=${grams ? 10 : 1} min=${0} digits=${grams ? 0 : 2} unit=${grams ? unit : serving ? servingUnit(serving.label) : item.kind === 'recipe' ? t('food.recipe.srvShort') : unit} label=${grams ? t('food.grams') : t('food.qty')} onEnter=${submit}/>
+    ${serving ? html`<div class="hint" style="text-align:center;margin-top:4px">= ${fmtNum(it.amount)} ${unit}</div>`
+      : item.kind === 'recipe' && counted ? html`<div class="hint" style="text-align:center;margin-top:4px">${t('food.recipe.servingHint', { n: fmtNum(doc.servings) })}</div>`
+      : counted ? html`<div class="hint" style="text-align:center;margin-top:4px">${t('food.pieceNoWeight')}</div>` : null}
+    ${presets.length ? html`<div class="presets">${presets.map(([k, val]) => html`<button class=${'chip' + (qty === val ? ' on' : '')} onClick=${() => setQty(val)}>${k === 'last' ? t('food.preset.last', { v: fmtNum(val) }) : val === 0.5 ? '½' : fmtNum(val)}</button>`)}</div>` : null}
     <div class="pcard">
       <div class="pc-k"><b>${energy.fmt(n.kcal)}</b><small>${energy.unit}</small></div>
-      <div class="pc-m">${macroLine(n)}${n.fiber != null ? ' · ' + t('food.fibShort', { v: fmtNum(n.fiber, 1) }) : ''}</div>
+      <div class="pc-m">${macroLine(n)}</div>
       ${after != null ? html`<div class=${'pc-b' + (after < 0 ? ' over' : '')}>${after < 0 ? t('food.after.over', { v: energy.fmt(-after) }) : t('food.after.left', { v: energy.fmt(after) })} ${energy.unit}</div>` : null}
     </div>
-    <button class="primary" style="width:100%;margin-top:12px" onClick=${() => onLog(it)}>${logLabel}</button>
+    <button class="primary" style="width:100%;margin-top:12px" disabled=${!(v > 0)} onClick=${submit}>${logLabel}</button>
     <div class="linkrow">
-      ${pickOnly ? null : html`<button class="linkbtn" onClick=${() => onPlate(it)}>${t('food.toPlate')}</button>`}
+      ${pickOnly ? null : html`<button class="linkbtn" disabled=${!(v > 0)} onClick=${() => onPlate(it)}>${t('food.toPlate')}</button>`}
       <button class="linkbtn" onClick=${toggleFav}>${fav ? '★ ' + t('food.fav.remove') : '☆ ' + t('food.fav.add')}</button>
       <button class="linkbtn" onClick=${() => setMore(!more)}>${more ? t('food.lessNutrients') : t('food.moreNutrients')}</button>
       <button class="linkbtn" onClick=${() => { onClose(); navigate(item.kind === 'recipe' ? '/food/recipe/' + doc.id : '/food/item/' + doc.id); }}>${t('food.edit')}</button>
@@ -432,14 +460,35 @@ function FastSheet({ open, onClose, onSaved }) {
   const { repos, store } = useApp();
   const [name, setName] = useState('');
   const [vals, setVals] = useState({});
+  const [basis, setBasis] = useState('g'); /* на что указаны значения: 100 г, 100 мл или одна штука */
+  const [pieceG, setPieceG] = useState(''); /* вес штуки, если известен */
+  const aiRef = useRef(null); /* ответ ИИ на 100 г и вес штуки — чтобы пересчитать при смене «на 100 г / за 1 шт» */
   const [split, setSplit] = useState(null);
   const [ai, setAi] = useState({ busy: false, msg: '', filled: '' });
   const [manual, setManual] = useState(false);
   const [err, setErr] = useState('');
   const nameRef = useRef(null);
   const ctl = useRef(null);
+  const basisRef = useRef('g');
+  basisRef.current = basis;
   const q = name.trim();
   const ready = aiReady();
+
+  /* значения ИИ в выбранной мере; без веса штуки пересчитать нечем — остаются на 100 г, а мера возвращается к граммам */
+  function applyAi(b) {
+    const a = aiRef.current;
+    if (!a) return;
+    const k = b === 'piece' ? (a.pieceGrams ? a.pieceGrams / 100 : null) : 1;
+    if (k == null) { setBasis('g'); setPieceG(''); } else setPieceG(b === 'piece' ? inputNum(a.pieceGrams) : '');
+    const v = {};
+    FAST_KEYS.forEach((key) => { if (a.per100[key] != null) v[key] = inputNum(a.per100[key] * (k == null ? 1 : k)); });
+    setVals(v);
+  }
+  function pickBasis(b) {
+    setBasis(b); setErr('');
+    if (aiRef.current && !manual && !(b === 'piece' && !aiRef.current.pieceGrams)) applyAi(b);
+    else if (b === 'piece' && aiRef.current && !manual) { setVals({}); setPieceG(''); setManual(true); }
+  }
 
   function stop() {
     if (!ctl.current) return;
@@ -458,9 +507,8 @@ function FastSheet({ open, onClose, onSaved }) {
     try {
       const r = await aiFill(store, s, { signal: c.signal, today: todayYmd(), now: new Date().toISOString() });
       if (ctl.current !== c) return;
-      const v = {};
-      FAST_KEYS.forEach((k) => { if (r.per100[k] != null) v[k] = inputNum(r.per100[k]); });
-      setVals(v);
+      aiRef.current = { per100: r.per100, pieceGrams: r.pieceGrams };
+      applyAi(basisRef.current);
       setSplit(r.per100.protein_animal != null ? { protein_animal: r.per100.protein_animal, protein_plant: r.per100.protein_plant } : null);
       setManual(false);
       setAi({ busy: false, msg: r.note ? t('food.fast.doneNote', { note: r.note.replace(/[.\s]+$/, '') }) : t('food.fast.done'), filled: s });
@@ -472,7 +520,7 @@ function FastSheet({ open, onClose, onSaved }) {
 
   useEffect(() => {
     if (open) {
-      setName(''); setVals({}); setSplit(null); setAi({ busy: false, msg: '', filled: '' }); setManual(false); setErr('');
+      setName(''); setVals({}); setBasis('g'); setPieceG(''); aiRef.current = null; setSplit(null); setAi({ busy: false, msg: '', filled: '' }); setManual(false); setErr('');
       takeKeyboard(nameRef.current);
     }
     return () => { if (ctl.current) { ctl.current.abort(); ctl.current = null; } };
@@ -498,8 +546,11 @@ function FastSheet({ open, onClose, onSaved }) {
     FAST_KEYS.forEach((k) => { values[k] = num(vals[k]); });
     const nutrients = quickFoodNutrients(values, split);
     if (!nutrients) { setErr(t('food.editor.needKcal')); return; }
+    const g = basis === 'piece' ? num(pieceG) : basis === 'g' && aiRef.current ? aiRef.current.pieceGrams : null;
+    const made = foodFromBasis({ basis, nutrients, pieceGrams: g });
+    if (made.base.unit !== 'piece' && made.nutrients.kcal > 950) { setErr(t(basis === 'piece' ? 'food.fast.badWeight' : 'food.fast.badKcal')); return; }
     try {
-      const doc = await repos.food.create({ name: q, source: 'user', base: { amount: 100, unit: 'g' }, nutrients, labelFormat: 'per100' });
+      const doc = await repos.food.create(Object.assign({ name: q, source: 'user' }, made));
       onSaved(doc);
     } catch (e) { setErr(t('food.editor.invalid')); }
   }
@@ -513,8 +564,10 @@ function FastSheet({ open, onClose, onSaved }) {
       onInput=${(e) => { setName(e.currentTarget.value); setErr(''); }}
       onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); if (ready && q) fill(q); } }}/><//>
     <div class=${'hint fastst' + (ai.msg ? ' io' : '')} aria-live="polite">${ai.msg || idle}${ai.busy ? html`<${Spinner}/>` : null}</div>
-    <div class="grid2">${FAST_KEYS.map(field)}</div>
-    <div class="hint">${t('food.fast.per100')}</div>
+    <${Segmented} value=${basis} onChange=${pickBasis} options=${[['g', t('food.editor.per100g')], ['ml', t('food.editor.per100ml')], ['piece', t('food.editor.perPiece')]]}/>
+    <div class="grid2" style="margin-top:12px">${FAST_KEYS.map(field)}
+      ${basis === 'piece' ? html`<${Field} label=${t('food.fast.pieceG')}><input inputmode="decimal" value=${pieceG} placeholder=${t('food.fast.pieceGPh')} onInput=${(e) => { setPieceG(e.currentTarget.value); setErr(''); }}/><//>` : null}</div>
+    <div class="hint">${t(basis === 'piece' ? 'food.fast.perPieceHint' : 'food.fast.per100')}</div>
     ${err ? html`<div class="banner warnb">${err}</div>` : null}
     <button class="primary" style="width:100%;margin-top:12px" disabled=${ai.busy} onClick=${save}>${t('common.save')}</button>
     <div class="linkrow">
@@ -599,7 +652,7 @@ function PlateSheet({ open, date, time, meal, energy, onClose, onLog }) {
   const items = p.items();
   return html`<${Sheet} open=${true} onClose=${onClose} title=${t('food.plate.title', { count: items.length })}>
     ${items.map((x) => html`<div class="prow3 row">
-      <span class="grow"><b>${x.name}</b><small>${x.amount ? amountText(x) + ' · ' : ''}${energy.fmt(x.nutrients.kcal)} ${energy.unit} · ${macroLine(x.nutrients)}</small></span>
+      <span class="grow"><b>${x.name}</b><small>${x.amount || x.servingId ? amountText(x) + ' · ' : ''}${energy.fmt(x.nutrients.kcal)} ${energy.unit} · ${macroLine(x.nutrients)}</small></span>
       <button class="small icn danger" aria-label=${t('food.delete')} onClick=${() => p.remove(x.key)}><${Icon} name="close" size=${14}/></button>
     </div>`)}
     <div class="kv tot" style="margin-top:6px"><span>${t('food.plate.total')}</span><span>${energy.fmt(p.totals().kcal)} ${energy.unit}</span></div>

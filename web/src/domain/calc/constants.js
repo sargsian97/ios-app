@@ -56,6 +56,7 @@ export const TDEE_FIRST_UPDATE_DAY = 3;        // первое обновлен�
 export const TDEE_WINDOW_DAYS = 14;            // скользящее окно энергобаланса, дней
 export const TDEE_SMOOTHING = 0.1;             // доля новой сырой оценки в сглаженной (EMA по дням)
 export const TDEE_HOLD_NO_WEIGHIN_DAYS = 7;    // нет взвешивания за столько дней — hold
+export const WEIGHT_STALE_DAYS = 7;            // взвешивание старше — темп и прогноз веса не показываются (временное значение, уточнится в части 2 спецификации)
 export const TDEE_MIN_INTAKE_DAYS = 3;         // минимум дней с едой в окне, иначе hold
 export const TDEE_MIN_INTAKE_SHARE = 0.5;      // и не меньше этой доли дней окна
 export const TDEE_RAW_MIN = 800;               // сырая оценка за день обрезается снизу, ккал

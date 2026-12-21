@@ -40,8 +40,8 @@ export const Food = model({
     source: f.enum(['user', 'off', 'usda', 'legacy', 'ai', 'basic']), /* basic — встроенная таблица базовых продуктов */
     sourceId: f.string({ def: '', max: 120 }),
     note: f.string({ def: '', max: 500 }), /* пометка: источник значений, приближение */
-    /* нутриенты указаны на base.amount base.unit, обычно 100 г */
-    base: f.shape({ amount: f.number({ nullable: false, def: 100, min: 0.0001 }), unit: f.enum(['g', 'ml']) }),
+    /* нутриенты указаны на base.amount base.unit, обычно 100 г; { 1, 'piece' } — на одну штуку, вес которой неизвестен */
+    base: f.shape({ amount: f.number({ nullable: false, def: 100, min: 0.0001 }), unit: f.enum(['g', 'ml', 'piece']) }),
     nutrients: nutrientsField(),
     servings: f.array(Serving, { max: 50 }),
     density: f.number({ min: 0.01, max: 5 }), /* г/мл — для перевода объёма в вес */
@@ -90,9 +90,10 @@ export const FoodEntry = model({
     time: f.time({ nullable: false, def: '12:00' }),
     ref: ref(['food', 'recipe', 'quick']),
     name: f.string({ def: '', max: 200 }),
-    amount: f.number({ min: 0, max: 100000 }), /* граммы или мл */
-    unit: f.enum(['g', 'ml']),
+    amount: f.number({ min: 0, max: 100000 }), /* граммы, мл или штуки — по unit */
+    unit: f.enum(['g', 'ml', 'piece']),
     servingId: f.string({ def: '' }),
+    servingLabel: f.string({ def: '', max: 80 }), /* название порции на момент записи: «2 шт» видно, даже если продукт поменяли */
     quantity: f.number({ min: 0 }),
     /* снимок итоговых нутриентов записи — дневник не меняется, если продукт потом поправили */
     nutrients: nutrientsField(),

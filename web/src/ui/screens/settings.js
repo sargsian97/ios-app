@@ -1,13 +1,13 @@
-/* Настройки приложения: тема, единицы, язык, аккаунт, данные. */
+/* Настройки приложения: тема, единицы, ключи. Резервная копия — отдельный экран. */
 import { html, useApp, useData } from '../core.js';
-import { Page, Card, Segmented, List, Row } from '../kit.js';
+import { Page, Card, Segmented } from '../kit.js';
 import { t } from '../../i18n/index.js';
 import { DEFAULT_UNITS, IMPERIAL } from '../../domain/units.js';
 import { BackupCard, ImportCard } from './backup.js';
 import { ClaudeKeyCard, UsdaKeyCard } from './keys.js';
 
 export function Settings() {
-  const { repos, sync } = useApp();
+  const { repos } = useApp();
   useData('profile');
   const p = repos.profile.get();
   const u = p.units;
@@ -35,20 +35,9 @@ export function Settings() {
       <div class="hint">${t('settings.units.legacy')}</div>
     <//>
 
-    <${List} title=${t('settings.lang')} foot=${t('settings.lang.hint')}>
-      <${Row} icon="globe" color="#34C759" label=${t('settings.lang.ru')} value=${'✓'} chevron=${false}/>
-    <//>
-
-    <${List} title=${t('settings.account')} foot=${t('settings.account.local')}>
-      <${Row} icon="cloud" color="#5AC8FA" label=${t('settings.account.mode')} value=${sync.id === 'local' ? t('settings.account.localShort') : sync.id} chevron=${false}/>
-      <${Row} icon="user" color="#AF52DE" label=${t('settings.account.signin')} disabled=${true} badge=${t('common.soon')}/>
-    <//>
-
     <div class="ltitle">${t('keys.title')}</div>
     <${ClaudeKeyCard}/>
     <${UsdaKeyCard}/>
-
-    <${BackupCard}/>
   <//>`;
 }
 

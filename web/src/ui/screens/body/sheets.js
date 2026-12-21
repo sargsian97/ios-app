@@ -1,6 +1,6 @@
-/* Шторки тела: взвешивание, замеры за день, цель по весу. */
+/* Шторки тела: взвешивание, замеры за день. Цель по весу правится на экране «Цель и программа». */
 import { html, useApp, useState, useEffect, todayYmd } from '../../core.js';
-import { Sheet, Field, Segmented, Confirm, Stepper } from '../../kit.js';
+import { Sheet, Field, Confirm, Stepper } from '../../kit.js';
 import { t, fmtNum } from '../../../i18n/index.js';
 import { toDisplay, fromDisplay, unitKey } from '../../../domain/units.js';
 import { MEASUREMENTS } from '../../../data/models/body.js';
@@ -97,36 +97,5 @@ export function MeasureSheet({ open, date, onClose }) {
     <button class="primary" style="width:100%;margin-top:12px" onClick=${save}>${t('common.save')}</button>
     ${d.exists ? html`<button class="danger" style="width:100%;margin-top:8px" onClick=${() => setDel(true)}>${t('body.deleteMeasures')}</button>` : null}
     ${del ? html`<${Confirm} text=${t('body.confirmDeleteMeasures')} yes=${t('food.delete')} danger=${true} onNo=${() => setDel(false)} onYes=${async () => { setDel(false); await repos.bodyEntry.remove(d.date); onClose(); }}/>` : null}
-  <//>`;
-}
-
-/* Цель по весу (подробная цель с темпом и программой — этап 5) */
-export function GoalSheet({ open, trendKg, onClose }) {
-  const { repos } = useApp();
-  const units = repos.profile.get().units;
-  const [d, setD] = useState(null);
-  const [err, setErr] = useState('');
-  useEffect(() => {
-    if (!open) { setD(null); return; }
-    const g = repos.goal.active();
-    setErr('');
-    setD({ type: g ? g.type : 'lose', target: g && g.targetWeightKg ? fmtNum(toDisplay('weight', g.targetWeightKg, units), 1).replace(/\s/g, '') : '' });
-  }, [open]);
-  if (!open || !d) return null;
-  async function save() {
-    const kg = d.type === 'maintain' && !d.target ? trendKg : fromDisplay('weight', d.target, units);
-    if (!(kg >= 20 && kg <= 400)) { setErr(t('body.err.weight')); return; }
-    const cur = repos.goal.active();
-    const data = { type: d.type, targetWeightKg: Math.round(kg * 10) / 10, startWeightKg: trendKg ? Math.round(trendKg * 10) / 10 : null, startDate: todayYmd(), status: 'active' };
-    if (cur) await repos.goal.update(cur.id, data); else await repos.goal.create(data);
-    onClose();
-  }
-  return html`<${Sheet} open=${true} onClose=${onClose} title=${t('body.goalTitle')}>
-    <${Segmented} value=${d.type} onChange=${(v) => setD(Object.assign({}, d, { type: v }))} options=${[['lose', t('goal.lose')], ['maintain', t('goal.maintain')], ['gain', t('goal.gain')]]}/>
-    <div style="margin-top:12px"><${Field} label=${t('body.targetWeight', { u: t(unitKey('weight', units)) })} error=${err}>
-      <input class="bigin" inputmode="decimal" value=${d.target} placeholder=${trendKg ? fmtNum(toDisplay('weight', trendKg, units), 1) : ''} onInput=${(e) => setD(Object.assign({}, d, { target: e.currentTarget.value }))}/>
-    <//></div>
-    <div class="hint">${t('body.goalHint')}</div>
-    <button class="primary" style="width:100%;margin-top:14px" onClick=${save}>${t('common.save')}</button>
   <//>`;
 }

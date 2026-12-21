@@ -1,6 +1,6 @@
 /* Вкладка «Тренировка»: идущая тренировка, что делать сегодня (по расписанию шаблонов), быстрые действия,
    неделя, последние тренировки, запись кардио. С ?d=ГГГГ-ММ-ДД — тренировки за этот день. */
-import { html, useApp, useData, useState, navigate, todayYmd } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '../../core.js';
 import { Page, Card, Sheet, Field, Toggle, List, Row } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
@@ -14,6 +14,7 @@ import { useCatalog, whyLabel, cardioTypeLabel, fmtClock, currentBodyweight, wei
 import { useNow } from '../../train/timer.js';
 import { NumIn } from '../../train/inputs.js';
 import { LogRow } from './history.js';
+import { StepsCard, StepsSheet } from '../../train/steps.js';
 import { activeProgram, programWeekMods } from '../../../domain/training-program.js';
 
 export async function startWorkout(app, { plan = null, date, catalog }) {
@@ -56,6 +57,9 @@ export function TrainHome({ route }) {
   const [choose, setChoose] = useState(false);
   const [cardio, setCardio] = useState(false);
   const [pickId, setPickId] = useState(null);
+  const [steps, setSteps] = useState(null); /* дата, за которую открыт ввод шагов */
+  /* ?open=steps — открыть ввод шагов и убрать параметр из адреса */
+  useEffect(() => { if (route.query.open === 'steps') { setSteps(date); navigate('/train' + (isToday ? '' : '?d=' + date), { replace: true }); } }, [route.query.open]);
   /* переключатель шаблонов в герое: шаблоны программы (или все), если их от 2 до 4 */
   const segPlans = (progPlans.length ? progPlans : plans);
   const showSeg = segPlans.length >= 2 && segPlans.length <= 4;
@@ -79,6 +83,7 @@ export function TrainHome({ route }) {
       back=${isToday ? null : '/train'} backLabel=${t('nav.train')}
       right=${html`<button class="ghost" aria-label=${t('train.settings')} onClick=${() => navigate('/train/settings')}><${Icon} name="gear"/></button>`}>
     ${s ? html`<${ActiveCard} s=${s}/>` : null}
+    <${StepsCard} date=${date} onOpen=${setSteps}/>
     ${dayLogs.length ? html`<div class="ltitle">${isToday ? t('train.doneToday') : t('train.dayLogs')}</div><div class="list">${dayLogs.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}</div>` : !isToday ? html`<div class="card empty">${t('train.dayEmpty')}</div>` : null}
     ${!s ? html`<div class="card thero wk-today">
       ${sug ? html`
@@ -99,12 +104,6 @@ export function TrainHome({ route }) {
     </div>` : null}
 
     <button class="wk-cardio" onClick=${() => setCardio(true)}><${Icon} name="heart"/>${t('train.act.cardioLog')}</button>
-    <${List}>
-      <${Row} icon="search" color="var(--k-str)" label=${t('train.act.library')} sub=${cat.ready ? t('train.menu.librarySub', { n: fmtNum(cat.list.length) }) : null} href="/train/library"/>
-      <${Row} icon="bolt" color="var(--k-plan)" label=${t('train.menu.plans')} sub=${prog ? prog.name + ' · ' + t('train.menu.plansN', { count: plans.length }) : t('train.menu.plansN', { count: plans.length })} href="/train/programs"/>
-      <${Row} icon="plate" color="#D7263D" label=${t('train.menu.gyms')} sub=${t('train.menu.gymsSub', { count: repos.gym.count() })} href="/train/gyms"/>
-      <${Row} icon="target" color="var(--k-body)" label=${t('train.act.levels')} sub=${t('train.menu.levelsSub')} href="/train/levels"/>
-    <//>
 
     ${isToday ? html`<section class="card tweek trw">
       <div class="tw-h"><b>${t('train.week')}</b><span>${wRange}</span></div>
@@ -121,6 +120,14 @@ export function TrainHome({ route }) {
 
     ${isToday && recent.length ? html`<h3 class="th-h3">${t('train.recent')}</h3><div class="list">${recent.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}
       <button class="lrow wl-all" onClick=${() => navigate('/train/history')}>${t('train.allHistory')}</button></div>` : null}
+    ${isToday ? html`<${List} title=${t('train.menu.title')}>
+      <${Row} icon="list" color="var(--k-str)" label=${t('train.menu.templates')} sub=${plans.length ? t('train.menu.plansN', { count: plans.length }) : t('train.menu.noTemplates')} href="/train/plans"/>
+      <${Row} icon="bolt" color="var(--k-str)" label=${t('train.menu.program')} sub=${prog ? prog.name : t('train.menu.noProgram')} href="/train/programs"/>
+      <${Row} icon="target" color="var(--k-str)" label=${t('train.act.levels')} sub=${t('train.menu.levelsSub')} href="/train/levels"/>
+      <${Row} icon="search" color="var(--k-str)" label=${t('train.act.library')} sub=${cat.ready ? t('train.menu.librarySub', { n: fmtNum(cat.list.length) }) : null} href="/train/library"/>
+      <${Row} icon="gym" color="var(--k-str)" label=${t('train.menu.gyms')} sub=${t('train.menu.gymsSub', { count: repos.gym.count() })} href="/train/gyms"/>
+      <${Row} icon="plate" color="var(--k-str)" label=${t('plates.title')} href="/train/plates"/>
+    <//>` : null}
     ${!isToday && !s ? html`<button class="wk-more" disabled=${!cat.ready} onClick=${() => start(null)}>${t('train.logForDay')}</button>` : null}
 
     <${Sheet} open=${choose} onClose=${() => setChoose(false)} title=${t('train.choose')}>
@@ -133,6 +140,7 @@ export function TrainHome({ route }) {
       </div>
     <//>
     <${CardioSheet} open=${cardio} date=${date} onClose=${() => setCardio(false)}/>
+    <${StepsSheet} open=${!!steps} date=${steps || date} onClose=${() => setSteps(null)}/>
   <//>`;
 }
 

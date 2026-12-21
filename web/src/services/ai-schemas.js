@@ -6,8 +6,8 @@ const NUM = { type: 'number' };
 export const SCHEMAS = Object.freeze({
   nutrition: {
     type: 'object',
-    properties: { kcal: NUM, p: NUM, f: NUM, c: NUM, fib: NUM, pa: NUM, pv: NUM, note: { type: 'string' } },
-    required: ['kcal', 'p', 'f', 'c', 'fib', 'pa', 'pv', 'note'],
+    properties: { kcal: NUM, p: NUM, f: NUM, c: NUM, fib: NUM, pa: NUM, pv: NUM, pg: NUM, note: { type: 'string' } },
+    required: ['kcal', 'p', 'f', 'c', 'fib', 'pa', 'pv', 'pg', 'note'],
     additionalProperties: false
   },
   photo: {

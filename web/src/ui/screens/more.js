@@ -14,7 +14,7 @@ function heightText(p) {
 
 export function More() {
   const { repos } = useApp();
-  useData('profile');
+  useData(['profile', 'macroPrograms']);
   const p = repos.profile.get();
   const age = ageOn(p.birthDate, todayYmd());
   const bits = [p.sex === 'male' ? t('profile.sex.male') : p.sex === 'female' ? t('profile.sex.female') : null, age != null ? t('profile.age', { count: age }) : null, heightText(p)].filter(Boolean);
@@ -24,33 +24,32 @@ export function More() {
       <${Row} icon="user" color="#5856D6" label=${p.name || t('profile.title')} sub=${bits.length ? bits.join(' · ') : t('more.profile.empty')} href="/more/profile"/>
     <//>
     <${List} title=${t('more.goals')}>
-      <${Row} icon="target" color="#0A84FF" label=${t('goal.title')} sub=${t('more.goal.sub')} href="/more/goal"/>
-      <${Row} icon="flame" color="#FF9500" label=${t('tdee.title')} sub=${t('more.tdee.sub')} href="/more/expenditure"/>
-      <${Row} icon="flame" color="#FF6B2C" label=${t('more.journalSettings')} sub=${t('more.journalSettings.sub')} href="/more/expenditure?s=journal"/>
-      <${Row} icon="heart" color="#FF2D55" label=${t('micro.title')} sub=${t('more.micro.sub')} href="/more/micro"/>
-      <${Row} icon="cal" color="#0A84FF" label=${t('ci.title')} sub=${t('more.checkin.sub')} href="/more/checkin-settings"/>
-    <//>
-    <${List} title=${t('more.food')}>
-      <${Row} icon="food" color="#FF3B30" label=${t('food.library')} sub=${t('more.library.sub')} href="/food/library"/>
-      <${Row} icon="list" color="#FF9500" label=${t('food.recipes')} href="/food/recipes"/>
-      <${Row} icon="gear" color="#FF7A6E" label=${t('food.settings')} sub=${t('more.foodSettings.sub')} href="/food/settings"/>
-    <//>
-    <${List} title=${t('more.train')}>
-      <${Row} icon="list" color="#5856D6" label=${t('more.templates')} href="/more/templates"/>
-      <${Row} icon="bolt" color="#8A87FF" label=${t('prog.title')} sub=${t('more.programs.sub')} href="/train/programs"/>
-      <${Row} icon="gym" color="#D7263D" label=${t('more.gyms')} sub=${t('more.gyms.sub')} href="/train/gyms"/>
-      <${Row} icon="gear" color="#7C7CFF" label=${t('train.settings')} href="/train/settings"/>
+      <${Row} icon="target" color="var(--k-plan)" label=${t('goal.title')} sub=${t('more.goal.sub')} href="/more/goal"/>
+      <${Row} icon="flame" color="var(--k-burn)" label=${t('tdee.title')} sub=${t('more.tdee.sub')} href="/more/expenditure"/>
+      <${Row} icon="cal" color="var(--k-plan)" label=${t('ci.title')} sub=${t('more.checkin.sub')} href="/more/checkin-settings"/>
+      <${Row} icon="heart" color="var(--k-food)" label=${t('micro.title')} sub=${t('more.micro.sub')} href="/more/micro"/>
     <//>
     <${List} title=${t('more.journal')}>
-      <${Row} icon="cal" color="#14B8A6" label=${t('more.history')} sub=${t('more.history.sub')} href="/more/history"/>
-      <${Row} icon="list" color="#30B0C7" label=${t('food.days')} sub=${t('more.days.sub')} href="/food/days"/>
+      <${Row} icon="cal" color="var(--k-cal)" label=${t('more.history')} sub=${t('more.history.sub')} href="/more/history"/>
+      <${Row} icon="list" color="var(--k-cal)" label=${t('more.days.short')} sub=${t('more.days.sub')} href="/food/days"/>
+    <//>
+    <${List} title=${t('more.lists')}>
+      <${Row} icon="food" color="var(--k-food)" label=${t('food.library')} sub=${t('more.library.sub')} href="/food/library"/>
+      <${Row} icon="list" color="var(--k-food)" label=${t('food.recipes')} href="/food/recipes"/>
+      <${Row} icon="list" color="var(--k-str)" label=${t('more.templates')} href="/train/plans"/>
+      <${Row} icon="bolt" color="var(--k-str)" label=${t('prog.title')} sub=${t('more.programs.sub')} href="/train/programs"/>
+      <${Row} icon="search" color="var(--k-str)" label=${t('more.exercises')} href="/train/library"/>
+      <${Row} icon="gym" color="var(--k-str)" label=${t('more.gyms')} sub=${t('more.gyms.sub')} href="/train/gyms"/>
     <//>
     <${List} title=${t('more.settings')}>
       <${Row} icon="gear" color="#8E8E93" label=${t('settings.title')} sub=${t('more.settings.sub')} href="/more/settings"/>
-      <${Row} icon="save" color="#14B8A6" label=${t('backup.title')} sub=${t('more.backup.sub')} href="/more/backup"/>
+      <${Row} icon="food" color="#8E8E93" label=${t('food.settings')} sub=${t('more.foodSettings.sub')} href="/food/settings"/>
+      <${Row} icon="train" color="#8E8E93" label=${t('train.settings')} href="/train/settings"/>
+      ${repos.macroProgram.active() ? null : html`<${Row} icon="flame" color="#8E8E93" label=${t('more.journalSettings')} sub=${t('more.journalSettings.sub')} href="/more/journal-settings"/>`}
     <//>
-    <${List} title=${t('more.about')}>
-      <${Row} icon="info" color="#34C759" label=${t('about.title')} href="/more/about"/>
+    <${List} title=${t('more.data')}>
+      <${Row} icon="save" color="var(--k-cal)" label=${t('backup.title')} sub=${t('more.backup.sub')} href="/more/backup"/>
+      <${Row} icon="info" color="#8E8E93" label=${t('about.title')} href="/more/about"/>
     <//>
   <//>`;
 }

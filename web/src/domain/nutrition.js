@@ -3,14 +3,37 @@
 import { scaleNutrients, addNutrients, roundNutrients } from '../data/models/nutrients.js';
 import { KCAL_PER_G } from './calc/constants.js';
 
-/* Сколько граммов (мл) в выбранной порции: servingId '' или 'g'/'ml' — сами граммы */
+/* В чём меряется продукт: 'g', 'ml' или 'piece' (калории известны на штуку, вес — нет) */
+export function baseUnit(food) {
+  const u = food && food.base && food.base.unit;
+  return u === 'ml' || u === 'piece' ? u : 'g';
+}
+
+/* Порции, которыми можно пользоваться: с известным весом. У штучного продукта порций нет — он сам порция. */
+export function usableServings(food) {
+  if (!food || baseUnit(food) === 'piece') return [];
+  return (food.servings || []).filter((s) => s && s.id && s.amount > 0);
+}
+
+/* Сколько базовых единиц (г, мл или штук) в выбранной порции: servingId '' или 'g'/'ml' — сами единицы.
+   Порция без веса ничего не весит: раньше «2 шт» неизвестного веса молча превращались в 2 грамма. */
 export function servingAmount(food, servingId, quantity) {
   const q = Number(quantity);
   if (!(q >= 0)) return 0;
   if (!servingId || servingId === 'g' || servingId === 'ml') return q;
-  const s = (food.servings || []).find((x) => x.id === servingId);
-  if (!s || !(s.amount > 0)) return q;
-  return s.amount * q;
+  const s = usableServings(food).find((x) => x.id === servingId);
+  return s ? s.amount * q : 0;
+}
+
+/* Название порции без единицы в начале: «1 шт» → «шт», «1 яйцо» → «яйцо» */
+export function servingUnit(label) {
+  return String(label || '').trim().replace(/^1\s+/, '');
+}
+
+/* Порция, которую считают штуками: «1 шт», «ломтик», «зубчик»… Стаканы, ложки и тарелки — это объём, их удобнее в граммах. */
+const COUNTED = /^(1\s|шт|штук|ломтик|кусок|кусоч|долька|зубчик|лист|шарик|батончик|плитка|банка|бутылк|пачка|стебель|блин|яйц)/i;
+export function isCounted(serving) {
+  return !!serving && COUNTED.test(String(serving.label || '').trim());
 }
 
 /* Нутриенты продукта на количество в базовых единицах */
@@ -28,12 +51,13 @@ export function recipeTotals(recipe, resolve, seen = new Set()) {
   if (!recipe) return { nutrients: {}, rawWeight: 0, weight: 0, missing: [] };
   if (seen.has(recipe.id)) throw new Error('рецепт входит сам в себя: ' + recipe.name);
   const path = new Set(seen); path.add(recipe.id);
-  let nutrients = {}, rawWeight = 0;
+  let nutrients = {}, rawWeight = 0, unweighed = false;
   const missing = [];
   (recipe.ingredients || []).forEach((ing) => {
     const amount = Number(ing.amount) || 0;
-    rawWeight += amount;
     const doc = ing.ref && ing.ref.id ? resolve(ing.ref.kind, ing.ref.id) : null;
+    /* штучный ингредиент: калории известны, вес — нет, поэтому вес блюда без «веса готового» посчитать нельзя */
+    if (doc && ing.ref.kind === 'food' && baseUnit(doc) === 'piece') unweighed = true; else rawWeight += amount;
     if (!doc) { missing.push(ing.name || (ing.ref && ing.ref.id) || '?'); return; }
     if (ing.ref.kind === 'recipe') {
       const sub = recipeTotals(doc, resolve, path);
@@ -43,8 +67,8 @@ export function recipeTotals(recipe, resolve, seen = new Set()) {
       nutrients = addNutrients(nutrients, foodNutrients(doc, amount));
     }
   });
-  const weight = recipe.cookedWeight > 0 ? recipe.cookedWeight : rawWeight;
-  return { nutrients: roundNutrients(nutrients, 2), rawWeight, weight, missing };
+  const weight = recipe.cookedWeight > 0 ? recipe.cookedWeight : unweighed ? 0 : rawWeight;
+  return { nutrients: roundNutrients(nutrients, 2), rawWeight, weight, missing, unweighed };
 }
 
 /* Нутриенты части рецепта: по порциям (servings) или по граммам готового блюда (grams) */
@@ -163,12 +187,24 @@ export function lastPortionOf(entries, { ref, name } = {}) {
   return best ? { amount: best.amount ?? null, unit: best.unit || 'g', servingId: best.servingId || '', quantity: best.quantity ?? null, nutrients: best.nutrients || {} } : null;
 }
 
-/* Порция по умолчанию — в граммах: вес первой порции продукта, иначе базовое количество (обычно 100 г).
-   Граммы, а не «1 порция», чтобы поле в карточке сразу было в граммах; порции остаются кнопками. */
+/* Порция по умолчанию: штучное — 1 штука (яйцо, банан, ломтик, свой продукт со своей порцией),
+   остальное — в граммах: вес первой порции, иначе базовое количество (обычно 100 г). */
 export function defaultPortion(food) {
-  const s = (food && food.servings || [])[0];
-  const amount = s && s.amount > 0 ? s.amount : (food && food.base && food.base.amount) || 100;
-  return { servingId: '', quantity: null, amount };
+  if (baseUnit(food) === 'piece') return { servingId: '', quantity: null, amount: 1 };
+  const s = usableServings(food)[0];
+  if (s && (isCounted(s) || ['user', 'ai'].includes(food.source))) return { servingId: s.id, quantity: 1, amount: s.amount };
+  return { servingId: '', quantity: null, amount: s ? s.amount : (food && food.base && food.base.amount) || 100 };
+}
+
+/* Продукт из формы: калории на 100 г / 100 мл или на одну штуку (порцию).
+   Вес штуки известен → обычный продукт на 100 г с порцией «шт»; неизвестен → base { 1, 'piece' }.
+   basis: 'g' | 'ml' | 'piece'; возвращает { base, nutrients, servings, labelFormat }. */
+export function foodFromBasis({ basis, nutrients, pieceGrams = null, pieceLabel = '1 шт' }) {
+  const g = Number(pieceGrams);
+  const serving = g > 0 ? [{ id: 'piece', label: pieceLabel, amount: g, unit: 'piece' }] : [];
+  if (basis === 'piece' && g > 0) return { base: { amount: 100, unit: 'g' }, nutrients: perServingTo100(nutrients, g), servings: serving, labelFormat: 'perServing' };
+  if (basis === 'piece') return { base: { amount: 1, unit: 'piece' }, nutrients: roundNutrients(nutrients, 2), servings: [], labelFormat: 'perServing' };
+  return { base: { amount: 100, unit: basis === 'ml' ? 'ml' : 'g' }, nutrients: roundNutrients(nutrients, 2), servings: serving, labelFormat: 'per100' };
 }
 
 /* Перевод нутриентов с этикетки «на порцию» в «на 100 г» */
@@ -261,7 +297,7 @@ export function explodeRecipeEntry(entry, resolve, seen = new Set()) {
     }
     const food = resolve('food', ing.ref.id);
     if (!food) return;
-    out.push({ ref: { kind: 'food', id: food.id }, name: food.name, amount, unit: food.base && food.base.unit === 'ml' ? 'ml' : 'g', nutrients: foodNutrients(food, amount) });
+    out.push({ ref: { kind: 'food', id: food.id }, name: food.name, amount, unit: baseUnit(food), nutrients: foodNutrients(food, amount) });
   });
   return out;
 }

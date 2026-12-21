@@ -42,9 +42,10 @@ export function fillPrompt(name, grams) {
     + 'Продукт: «' + name + '».' + (grams > 0 ? ' Порция: ' + grams + ' г.' : '') + '\n'
     + 'Если состояние не указано, считай продукт таким, каким его обычно едят или продают (орехи и семечки сухие). Если написано «варёный», «жареный», «запечённый» и т.п., учитывай это.\n'
     + 'pa — животный белок, pv — растительный белок на 100 г (pa+pv=p). Животный: мясо, птица, рыба, яйца, молочные продукты, сывороточный и казеиновый протеин. Растительный: крупы, бобовые, орехи, семена, хлеб, овощи, соя. Для смешанных блюд раздели по составу.\n'
-    + 'Ответь ТОЛЬКО одним JSON-объектом без пояснений: {"kcal":число,"p":число,"f":число,"c":число,"fib":число,"pa":число,"pv":число,"note":"коротко, какое допущение сделал"}\n'
-    + 'Все числа на 100 г: kcal в ккал, остальное в граммах.\n'
-    + 'Пример: {"kcal":559,"p":30.2,"f":49,"c":10.7,"fib":6,"pa":0,"pv":30.2,"note":"семечки тыквенные сухие очищенные"}';
+    + 'pg — сколько граммов весит одна обычная штука, если продукт едят или продают поштучно (яйцо 55, банан 120, булочка 60, батончик 50, чебурек 150); иначе 0.\n'
+    + 'Ответь ТОЛЬКО одним JSON-объектом без пояснений: {"kcal":число,"p":число,"f":число,"c":число,"fib":число,"pa":число,"pv":число,"pg":число,"note":"коротко, какое допущение сделал"}\n'
+    + 'Все числа, кроме pg, — на 100 г: kcal в ккал, остальное в граммах.\n'
+    + 'Пример: {"kcal":559,"p":30.2,"f":49,"c":10.7,"fib":6,"pa":0,"pv":30.2,"pg":0,"note":"семечки тыквенные сухие очищенные"}';
 }
 
 export const PHOTO_PROMPT = 'Ты помогаешь вести дневник питания. На фото еда или упаковка продукта.\n'
@@ -84,6 +85,12 @@ export function parsePer100(r) {
   const ok = Object.values(v).every((x) => isFinite(x) && x >= 0) && v.kcal <= 950 && v.protein <= 100 && v.fat <= 100 && v.carbs <= 100 && v.fiber <= 100;
   if (!ok) return null;
   return Object.assign(v, splitProtein(v.protein, r.pa, r.pv));
+}
+
+/* Вес одной штуки из ответа модели, г; null — продукт не штучный или число неправдоподобно */
+export function parsePieceGrams(r) {
+  const g = Number(r && r.pg);
+  return g >= 1 && g <= 2000 ? Math.round(g) : null;
 }
 
 export function parsePhoto(r) {
@@ -130,7 +137,7 @@ async function run(store, feature, { today, now, limits, artifact = isArtifact()
   return res;
 }
 
-/* Питательность продукта по названию: { per100, note } */
+/* Питательность продукта по названию: { per100, pieceGrams, note } */
 export async function aiFill(store, name, { grams, signal, today, now, limits, artifact, getSample } = {}) {
   const n = String(name || '').trim();
   if (!n) throw err('no_name');
@@ -138,7 +145,7 @@ export async function aiFill(store, name, { grams, signal, today, now, limits, a
     const r = await sample.json(fillPrompt(n, Number(grams) || 0), { modelTier: 'quick', signal, schema: 'nutrition' });
     const per100 = parsePer100(r);
     if (!per100) throw err('unsure');
-    return { per100, note: String((r && r.note) || '') };
+    return { per100, pieceGrams: parsePieceGrams(r), note: String((r && r.note) || '') };
   });
 }
 

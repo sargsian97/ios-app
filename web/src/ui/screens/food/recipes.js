@@ -3,9 +3,9 @@ import { html, useApp, useData, useState, useEffect, navigate, goBack } from '..
 import { Page, Card, Field, Sheet, Confirm, SearchBox } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
-import { useEnergy, num, macroLine, per100Text, Spinner } from '../../food/parts.js';
+import { useEnergy, num, macroLine, per100Text, perText, unitName, Spinner } from '../../food/parts.js';
 import { searchLocal, searchOnline, saveOnlineFood, recipeSummary, loadBasic, basicCache, searchBasic, saveBasicFood, savedBasicIds } from '../../../services/foodsearch/index.js';
-import { recipeTotals, recipePortion, recipePer100 } from '../../../domain/nutrition.js';
+import { recipeTotals, recipePortion, recipePer100, baseUnit } from '../../../domain/nutrition.js';
 import { ProductSheet } from './add.js';
 
 export function Recipes() {
@@ -86,7 +86,7 @@ export function RecipeEditor({ route }) {
     <${Card} title=${t('food.recipe.ingredients')} icon="food" color="var(--k-food)">
       ${d.ingredients.map((i, k) => html`<div class="row ingr">
         <span class="grow"><b>${i.name}</b>${i.ref && i.ref.kind === 'recipe' ? html` <span class="lbadge">${t('food.recipe.badge')}</span>` : null}${resolve(i.ref.kind, i.ref.id) ? null : html` <span class="lbadge">${t('food.recipe.missing')}</span>`}</span>
-        <input class="gin" inputmode="decimal" value=${i.amount} aria-label=${t('food.grams')} onInput=${(e) => set({ ingredients: d.ingredients.map((x, j) => (j === k ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/><span class="gu">${(() => { const f = i.ref.kind === 'food' ? repos.food.get(i.ref.id) : null; return f && f.base && f.base.unit === 'ml' ? t('unit.ml') : t('unit.g'); })()}</span>
+        <input class="gin" inputmode="decimal" value=${i.amount} aria-label=${t('food.grams')} onInput=${(e) => set({ ingredients: d.ingredients.map((x, j) => (j === k ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/><span class="gu">${unitName(i.ref.kind === 'food' ? baseUnit(repos.food.get(i.ref.id)) : 'g')}</span>
         <button class="small icn danger" aria-label=${t('food.delete')} onClick=${() => set({ ingredients: d.ingredients.filter((x, j) => j !== k) })}><${Icon} name="close" size=${14}/></button>
       </div>`)}
       <button class="small" onClick=${() => setPick(true)}>${t('food.recipe.addIngredient')}</button>
@@ -96,7 +96,7 @@ export function RecipeEditor({ route }) {
       <div class="kv"><span>${t('food.recipe.total')}</span><span>${energy.fmt(totals.nutrients.kcal || 0)} ${energy.unit}</span></div>
       <div class="kv"><span>${t('food.recipe.oneServing')}</span><span>${energy.fmt(perServing.kcal || 0)} ${energy.unit}</span></div>
       <div class="hint" style="margin:-4px 0 6px">${macroLine(perServing)}</div>
-      <div class="kv"><span>${t('food.per100')}</span><span>${per100Text(per100, energy)}</span></div>
+      ${per100.kcal != null ? html`<div class="kv"><span>${t('food.per100')}</span><span>${energy.fmt(per100.kcal)} ${energy.unit}</span></div>` : totals.unweighed ? html`<div class="hint">${t('food.recipe.unweighed')}</div>` : null}
       ${totals.missing.length ? html`<div class="hint warn">${t('food.recipe.missingList', { list: totals.missing.join(', ') })}</div>` : null}
     <//>
     <${Card} title=${t('food.recipe.steps')} icon="list" color="var(--k-plan)">
@@ -139,7 +139,7 @@ function IngredientPicker({ open, exclude, onClose, onPick }) {
   const row = (name, sub, onTap) => html`<button class="lrow rrow" onClick=${onTap}><span class="ltext"><span class="ll">${name}</span><span class="ls">${sub}</span></span><${Icon} name="plus" cls="radd"/></button>`;
   return html`<${Sheet} open=${true} onClose=${onClose} title=${t('food.recipe.addIngredient')}>
     <${SearchBox} value=${q} onInput=${setQ} placeholder=${t('food.search.ph')} onEnter=${searchNet}/>
-    <div class="list results">${local.map((x) => row(x.doc.name, x.kind === 'recipe' ? t('food.recipe.badge') : per100Text(x.doc.nutrients, energy), () => setItem(x)))}</div>
+    <div class="list results">${local.map((x) => row(x.doc.name, x.kind === 'recipe' ? t('food.recipe.badge') : per100Text(x.doc.nutrients, energy) + ' ' + perText(x.doc), () => setItem(x)))}</div>
     ${basic.length ? html`<div class="ltitle">${t('food.basic.title')}</div><div class="list results">${basic.map((it) => row(it.n, per100Text(it.nu, energy) + ' · ' + (it.a ? '≈ ' : '') + t('food.src.basic'), async () => setItem({ kind: 'food', doc: await saveBasicFood(repos, it) })))}</div>` : null}
     ${s.length >= 2 && online.q !== s ? html`<button class="linkbtn" style="width:100%" onClick=${searchNet}>${t('food.net.find')}</button>` : null}
     ${online.q === s ? html`<div class="ltitle row">${t('food.online.off')}${online.busy ? html`<${Spinner}/>` : null}</div>

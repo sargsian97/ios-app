@@ -4,6 +4,7 @@ import { Icon } from '../icons.js';
 import { t, fmtNum, fmtDate } from '../../i18n/index.js';
 import { toDisplay, unitKey } from '../../domain/units.js';
 import { addDays } from '../../data/journal.js';
+import { baseUnit, servingUnit, usableServings } from '../../domain/nutrition.js';
 
 export { addDays };
 
@@ -52,23 +53,41 @@ export function DateNav({ date, onChange }) {
   </div>`;
 }
 
-/* Короткая строка БЖУ записи */
+/* Короткая строка БЖУ и клетчатки записи; клетчатка — только когда она известна (у части продуктов её нет в базе) */
 export function macroLine(n) {
-  return t('food.macroLine', { p: fmtNum(n.protein || 0, 1), f: fmtNum(n.fat || 0, 1), c: fmtNum(n.carbs || 0, 1) });
+  const s = t('food.macroLine', { p: fmtNum(n.protein || 0, 1), f: fmtNum(n.fat || 0, 1), c: fmtNum(n.carbs || 0, 1) });
+  return n.fiber != null ? s + ' · ' + t('food.fibShort', { v: fmtNum(n.fiber, 1) }) : s;
 }
 
-export function amountText(e) {
-  if (!e.amount) return '';
-  return fmtNum(e.amount) + ' ' + (e.unit === 'ml' ? t('unit.ml') : t('unit.g'));
+/* «г», «мл» или «шт» */
+export function unitName(u) { return u === 'ml' ? t('unit.ml') : u === 'piece' ? t('unit.pc') : t('unit.g'); }
+/* «на 100 г», «на 100 мл» или «за 1 шт» — на что указаны значения продукта */
+export function perText(food) { const u = baseUnit(food); return u === 'ml' ? t('food.per100ml') : u === 'piece' ? t('food.perPiece') : t('food.per100'); }
+/* «2 шт», «2 × ломтик» */
+export function countText(q, label) {
+  const u = servingUnit(label) || t('unit.pc');
+  return fmtNum(q, 2) + (/^шт/i.test(u) ? ' ' : ' × ') + u;
+}
+
+/* Сколько съедено: «150 г», «2 шт», «2 шт · 110 г», «1 порция · 240 г». food — чтобы назвать порцию у старых записей без servingLabel. */
+export function amountText(e, food = null) {
+  const g = e.amount ? fmtNum(e.amount, e.unit === 'piece' ? 2 : 0) + ' ' + unitName(e.unit) : '';
+  if (!e.servingId || !(e.quantity > 0)) return g;
+  if (e.servingId === 'serving' && e.ref && e.ref.kind === 'recipe') return t('food.recipe.servingsN', { count: e.quantity }) + (g ? ' · ' + g : '');
+  const s = e.servingLabel ? null : usableServings(food).find((x) => x.id === e.servingId);
+  const label = e.servingLabel || (s && s.label);
+  return label ? countText(e.quantity, label) + (g ? ' · ' + g : '') : g;
 }
 
 export function EntryRow({ e, energy, selecting, selected, onTap }) {
+  const { repos } = useApp();
   const n = e.nutrients || {};
+  const food = e.servingId && !e.servingLabel && e.ref && e.ref.kind === 'food' ? repos.food.get(e.ref.id) : null;
   return html`<button class=${'fe row erow' + (selected ? ' sel' : '')} onClick=${onTap}>
     ${selecting ? html`<span class=${'ck' + (selected ? ' on' : '')}>${selected ? html`<${Icon} name="check" size=${14}/>` : null}</span>` : null}
     <span class="grow etext">
       <span class="fn">${e.name || t('food.quick.name')}</span>
-      <span class="fm">${e.amount ? amountText(e) + ' · ' : ''}${macroLine(n)}</span>
+      <span class="fm">${[amountText(e, food), macroLine(n)].filter(Boolean).join(' · ')}</span>
     </span>
     <span class="fk">${energy.fmt(n.kcal)}</span>
   </button>`;
