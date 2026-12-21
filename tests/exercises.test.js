@@ -100,3 +100,11 @@ test('разбор русского названия для своих упра�
 test('частота упражнений по истории', () => {
   assert.deepEqual(usageCounts([{ exercises: [{ exerciseId: 'a' }, { exerciseId: 'b' }] }, { exercises: [{ exerciseId: 'a' }] }]), { a: 2, b: 1 });
 });
+
+test('справочник: в тягах не передняя дельта, а задняя', () => {
+  const { items } = JSON.parse(readFileSync(new URL('../web/data/exercises.json', import.meta.url), 'utf8'));
+  const pulls = items.filter((x) => x.p === 'pull_horizontal' || x.p === 'pull_vertical');
+  assert.deepEqual(pulls.filter((x) => x.sm.includes('front_delts')).map((x) => x.id), []);
+  assert.deepEqual(pulls.filter((x) => x.pm.includes('front_delts')).map((x) => x.id), ['fe-Dumbbell_Raise'], 'подъём гантелей — не тяга к себе');
+  assert.ok(items.find((x) => x.id === 'fe-Seated_Cable_Rows').sm.includes('rear_delts'));
+});

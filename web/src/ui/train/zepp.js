@@ -3,6 +3,7 @@
    поля stats; расчёт — чистая strengthEstimate (длительность и пульс с часов + подходы с таймерами). */
 import { html, useApp, useState, useRef } from '../core.js';
 import { Card } from '../kit.js';
+import { Icon } from '../icons.js';
 import { t, fmtNum } from '../../i18n/index.js';
 import { NumIn } from './inputs.js';
 import { exName, currentBodyweight } from './catalog.js';
@@ -72,21 +73,26 @@ export function strengthText(r) {
   return t('train.kcal.result', { kcal: k(r.kcal), how, min: k(r.durationMin), rest: k(r.restKcal), done: r.done, timed: r.timed ? t('train.kcal.timed', { n: r.timed }) : '', watch: r.watch != null ? t('train.kcal.watch', { v: k(r.watch) }) : '' });
 }
 
-/* log — тренировка или идущая сессия; onStats(stats) сохраняет поля с часов */
-export function StrengthKcalCard({ log, onStats, elapsedSec = null }) {
+/* log — тренировка или идущая сессия; onStats(stats) сохраняет поля с часов.
+   collapsed — в записи истории: одна строка с итогом, поля раскрываются по тапу. */
+export function StrengthKcalCard({ log, onStats, elapsedSec = null, collapsed = false }) {
   const app = useApp();
   const st = log.stats || {};
   const put = (patch) => onStats(Object.assign({}, st, patch));
   let r = null;
   try { r = estimateForLog(log, app, elapsedSec); } catch (e) { r = null; }
   const gymSteps = app.repos.expenditureSettings.get().gymSteps ?? JOURNAL_GYM_STEPS_DEFAULT;
-  return html`<${Card} title=${t('train.kcal.title')} icon="flame" color="var(--k-burn)">
+  const body = html`
     <${ZeppShot} onData=${(d) => put(d)}/>
     <div class="grid2">
       ${FIELDS.map(([k, l, m]) => html`<label class="fld"><span class="lbl">${t(l)}</span>
         <${NumIn} mode=${m} digits=${m === 'numeric' ? 0 : 1} value=${st[k]} label=${t(l)} onCommit=${(v) => put({ [k]: v == null ? null : m === 'numeric' ? Math.round(v) : Math.round(v * 10) / 10 })}/></label>`)}
     </div>
     <div class="hint" style="margin-top:8px">${strengthText(r)}</div>
-    <div class="hint" style="margin-top:4px">${t('train.kcal.gymSteps', { n: fmtNum(gymSteps) })}</div>
-  <//>`;
+    <div class="hint" style="margin-top:4px">${t('train.kcal.gymSteps', { n: fmtNum(gymSteps) })}</div>`;
+  if (!collapsed) return html`<${Card} title=${t('train.kcal.title')} icon="flame" color="var(--k-burn)">${body}<//>`;
+  return html`<details class="card pad wk-kcal">
+    <summary><${Icon} name="flame"/><span class="grow">${t('train.kcal.title')}</span>${r ? html`<b>${t('train.kcal.short', { v: fmtNum(Math.round(r.kcal)) })}</b>` : null}<${Icon} name="right" cls="chev"/></summary>
+    ${body}
+  </details>`;
 }

@@ -1,5 +1,5 @@
 /* Подходы и объём по мышечным группам (раздел 2.8). */
-import { SECONDARY_MUSCLE_FACTOR, VOLUME_LEVEL_SETS } from './constants.js';
+import { SECONDARY_MUSCLE_FACTOR, VOLUME_LEVEL_SETS, AVERAGE_MIN_DAYS } from './constants.js';
 import { dayNumber, diffDays, fromDayNumber } from './dates.js';
 import { isWorkingSet } from './e1rm.js';
 import { isNum, roundTo } from './util.js';
@@ -40,6 +40,16 @@ export function weeklyVolume(workouts, exercises, { from, to, secondaryFactor = 
     r.volume = roundTo(r.volume, 6);
   }
   return out;
+}
+
+/* Начало периода для средних «в неделю»: не раньше первой тренировки (иначе короткая история делится на
+   месяц или квартал), но период не короче minDays и не раньше from.
+   workouts — вся история, не только период; to — конец периода включительно. Тренировок нет — from. */
+export function periodStart(workouts, { from, to, minDays = AVERAGE_MIN_DAYS } = {}) {
+  const dates = (workouts || []).filter(Boolean).map((w) => dayNumber(w.date));
+  if (!dates.length) return from;
+  const start = Math.min(Math.min(...dates), dayNumber(to) - minDays + 1);
+  return fromDayNumber(Math.max(dayNumber(from), start));
 }
 
 /* Среднее в неделю за период: weeklyVolume ÷ (дней / 7), но не меньше чем на одну неделю,

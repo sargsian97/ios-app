@@ -100,6 +100,15 @@ async function loadSource(path) {
   return r.json();
 }
 
+/* В тягах (горизонтальных и вертикальных) из плеч работает задняя дельта, а не передняя: по названию
+   упражнения это не видно, поэтому правим по паттерну. В основных мышцах меняем только у «тяг к себе» (row). */
+export function pullDelts(item) {
+  if (!item.p.startsWith('pull_')) return item;
+  const back = (list) => uniq(list.map((m) => (m === 'front_delts' ? 'rear_delts' : m)));
+  const pm = /\brows?\b/i.test(item.en) ? back(item.pm) : item.pm;
+  return Object.assign(item, { pm, sm: back(item.sm).filter((m) => !pm.includes(m)) });
+}
+
 export function buildItem(x, ru) {
   const primary = uniq((x.primaryMuscles || []).map((m) => muscle(m, x.name)));
   const secondary = uniq((x.secondaryMuscles || []).map((m) => muscle(m, x.name))).filter((m) => !primary.includes(m));
@@ -120,7 +129,7 @@ export function buildItem(x, ru) {
     m: metrics(x, t)
   };
   if (!r.n) item.ru = false; /* названия на русском ещё нет */
-  return item;
+  return pullDelts(item);
 }
 
 async function main() {

@@ -4,7 +4,7 @@ import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '
 import { Page, Card, Sheet, Field, Toggle, List, Row } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { buildSession, suggestPlan, planItems, sortLogs, workoutSummary, cardioExerciseId, previousSets } from '../../../domain/workout.js';
+import { buildSession, suggestPlan, planItems, sortLogs, workoutSummary, cardioExerciseId, previousSets, groupPlans } from '../../../domain/workout.js';
 import { addDays, weekStart, workoutsBetween } from '../../../data/journal.js';
 import { toDisplay, fromDisplay, unitKey } from '../../../domain/units.js';
 import { uid } from '../../../data/ids.js';
@@ -62,6 +62,7 @@ export function TrainHome({ route }) {
   useEffect(() => { if (route.query.open === 'steps') { setSteps(date); navigate('/train' + (isToday ? '' : '?d=' + date), { replace: true }); } }, [route.query.open]);
   /* переключатель шаблонов в герое: шаблоны программы (или все) лентой, если их от 2 до 7 */
   const segPlans = (progPlans.length ? progPlans : plans);
+  const groups = groupPlans(plans, repos.workoutProgram.list());
   const showSeg = segPlans.length >= 2 && segPlans.length <= 7;
   const shownPlan = (pickId && plans.find((p) => p.id === pickId)) || (sug && sug.plan);
   const isSug = sug && shownPlan && shownPlan.id === sug.plan.id;
@@ -131,10 +132,11 @@ export function TrainHome({ route }) {
     ${!isToday && !s ? html`<button class="wk-more" disabled=${!cat.ready} onClick=${() => start(null)}>${t('train.logForDay')}</button>` : null}
 
     <${Sheet} open=${choose} onClose=${() => setChoose(false)} title=${t('train.choose')}>
-      <div class="list">
-        ${plans.map((p) => html`<button class="lrow" type="button" onClick=${() => { setChoose(false); start(p); }}>
+      ${groups.map((g) => html`${groups.some((x) => x.programId) ? html`<div class="ltitle">${g.programId ? t('train.plan.ofProgram', { name: g.name }) : t('train.plan.own')}</div>` : null}
+        <div class="list">${g.plans.map((p) => html`<button class="lrow" type="button" onClick=${() => { setChoose(false); start(p); }}>
           <span class="lico" style="--cc:var(--k-str)"><${Icon} name="list"/></span>
-          <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${p.weekday != null ? wdLabel(p.weekday) + ' · ' : ''}${t('train.plan.count', { count: planItems(p).length })}</span></span></button>`)}
+          <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${p.weekday != null ? wdLabel(p.weekday) + ' · ' : ''}${t('train.plan.count', { count: planItems(p).length })}</span></span></button>`)}</div>`)}
+      <div class="list">
         <button class="lrow" type="button" onClick=${() => { setChoose(false); start(null); }}>
           <span class="lico" style="--cc:#8E8E93"><${Icon} name="plus"/></span><span class="ltext"><span class="ll">${t('train.empty')}</span><span class="ls">${t('train.emptySub')}</span></span></button>
       </div>

@@ -167,7 +167,7 @@ await p.locator('.wk-add').click(); await wait(500);
 await p.locator('.sheet input[type=search]').fill('Т-грифа');
 await wait(300);
 await p.locator('.sheet .results .wk-exrow').first().click(); await wait(300);
-await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(600);
+await p.getByRole('button', { name: 'Готово' }).click(); await wait(600);
 const planA = (await idbList('workoutPlans')).find((x) => x.legacyKey === 'A');
 check('шаблон: упражнение добавлено', planA.sections[0].items.length === 2 && planA.sections[0].items[1].exerciseId === own.id);
 
@@ -204,7 +204,7 @@ await p.locator('.wk-add').click(); await wait(500);
 await p.locator('.sheet .lrow', { hasText: 'Гаражный зал' }).click(); await wait(900);
 check('редактор зала: блины из шаблона', await p.locator('.gy-row').count() === 6);
 await p.locator('.fld input').first().fill('Мой гараж');
-await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(600);
+await p.getByRole('button', { name: 'Готово' }).click(); await wait(600);
 const gyms = await idbList('gyms');
 const wp = (await idbList('workoutProfile'))[0];
 check('зал сохранён и стал залом по умолчанию', gyms.length === 1 && gyms[0].name === 'Мой гараж' && wp && wp.defaultGymId === gyms[0].id, { gyms: gyms.map((g) => g.name), def: wp && wp.defaultGymId });

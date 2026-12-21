@@ -3,7 +3,7 @@
 import { html, useApp, useData, useState, todayYmd } from '../../core.js';
 import { Page, Segmented } from '../../kit.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { averagePerWeek, muscleContributors, volumeLevel, addDays } from '../../../domain/calc/index.js';
+import { averagePerWeek, muscleContributors, volumeLevel, addDays, periodStart } from '../../../domain/calc/index.js';
 import { MUSCLES } from '../../../data/models/workout.js';
 import { useCatalog, muscleLabel } from '../../train/catalog.js';
 import { LevelMap } from '../../train/muscle-map.js';
@@ -21,7 +21,8 @@ export function Levels() {
   const [open, setOpen] = useState(null); /* выбранная мышца: подсвечена на карте, раскрыта под ней и в списке */
   const today = todayYmd();
   const days = PERIODS.find((p) => p[0] === period)[1];
-  const from = addDays(today, -(days - 1));
+  /* история короче периода — считаем с первой тренировки, иначе две недели делились бы на квартал */
+  const from = periodStart(repos.workout.list((w) => w.date <= today), { from: addDays(today, -(days - 1)), to: today });
   const info = {};
   Object.values(cat.byId || {}).forEach((e) => { if (!isCardio(e)) info[e.id] = { primary: e.primaryMuscles || [], secondary: e.secondaryMuscles || [] }; });
   const logs = repos.workout.list((w) => w.date >= from && w.date <= today);

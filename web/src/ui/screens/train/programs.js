@@ -48,7 +48,7 @@ export function ProgramList() {
   async function setStatus(p, status) {
     if (status === 'active' && active) await archive(active);
     await repos.workoutProgram.update(p.id, status === 'active' ? { status, startDate: today } : { status });
-    for (const pl of plansOf(p)) await repos.workoutPlan.update(pl.id, { archived: status !== 'active' });
+    for (const pl of plansOf(p)) await repos.workoutPlan.update(pl.id, status === 'active' ? { archived: false, since: today } : { archived: true });
   }
   async function archive(p) { await setStatus(p, 'archived'); }
   async function remove(p) {
@@ -135,7 +135,7 @@ export function ProgramGenerator() {
     }
     const program = Object.assign({}, res.program, { name: name.trim() || splitLabel(res.program.split), startDate: today });
     await repos.workoutProgram.create(program);
-    for (const p of res.plans) { const { type, ...plan } = p; await repos.workoutPlan.create(plan); }
+    for (const p of res.plans) { const { type, ...plan } = p; await repos.workoutPlan.create(Object.assign(plan, { since: today })); }
     navigate('/train/programs', { replace: true });
   }
   const cyclePriority = (m) => {

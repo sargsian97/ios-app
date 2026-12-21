@@ -533,7 +533,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .wk-clock{display:inline-flex;align-items:center;gap:4px;font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;color:var(--k-str)}
 .wk-clock .i{width:17px;height:17px}
 .wk-headmid{display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:0}
-.wk-pos{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
 .wk-ex.done{display:flex;align-items:center;gap:10px;width:100%;height:auto;padding:12px 14px;text-align:left;color:var(--ink);font-weight:600;font-size:16px;opacity:.88}
 .wk-ok{width:26px;height:26px;border-radius:50%;background:var(--ok);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .wk-ok .i{width:16px;height:16px;stroke-width:2.6}

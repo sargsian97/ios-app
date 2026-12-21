@@ -3,7 +3,7 @@
    Чистые функции; веса — в кг (блины в фунтах переводятся). Расчёты блинов и разминки — в domain/calc. */
 import { platesFor, achievableLoads, warmupSets, needsWarmup, roundToAvailable, WARMUP_SIMPLE_MIN_PLATE_KG, DEFAULT_BAR_WEIGHT, DEFAULT_WEIGHT_STEP } from './calc/index.js';
 import { EQUIPMENT_KEYS } from '../data/models/workout.js';
-import { blankSet } from './workout.js';
+import { blankSet, exerciseEntry, fixCursor } from './workout.js';
 
 export const KG_PER_LB = 0.45359237;
 const MAX_BAR_LOAD = 500; /* потолок перебора весов на грифе, кг — техническое ограничение, не коэффициент */
@@ -227,7 +227,35 @@ export function addWarmups(session, opts) {
     const w = warmupSetsForEntry(session, ei, Object.assign({}, opts, { planned: true }));
     return w.length ? Object.assign({}, e, { sets: w.concat(e.sets) }) : e;
   });
-  return Object.assign({}, session, { exercises, cursor: exercises.length ? { ei: 0, si: 0 } : null });
+  const next = Object.assign({}, session, { exercises, cursor: null });
+  return fixCursor(null, next, 0); /* в суперсете начинаем с разминки всех участников */
+}
+
+/* Замена упражнения в идущей тренировке: цели новой записи — как при добавлении (прошлый раз, прогрессия),
+   разминка пересобирается по залу. Сделанные подходы остаются записанными на прежнее упражнение. */
+export function replaceExerciseIn(session, ei, { exercise, prev = null, newId, progression = null, catalog = {}, gym = null, configs = {}, profile = null }) {
+  const old = session.exercises[ei];
+  if (!old) return session;
+  const done = old.sets.filter((x) => x.done);
+  const working = old.sets.filter((x) => x.type !== 'warmup');
+  const tg = old.target || {};
+  const has = (m) => (exercise.metrics || ['weight', 'reps']).includes(m);
+  const item = {
+    id: old.planItemId, sets: working.filter((x) => !x.done).length || working.length || null,
+    repMin: has('reps') ? tg.repMin : null, repMax: has('reps') ? tg.repMax : null, timeSec: has('time') ? tg.timeSec : null,
+    rir: tg.rir, weight: null, restSec: tg.restSec, group: old.group, groupKind: old.groupKind, notes: done.length ? '' : old.notes
+  };
+  let entry = exerciseEntry({ exercise, item, prev, newId, progression });
+  if (!old.target) entry = Object.assign(entry, { target: null });
+  const exercises = session.exercises.slice();
+  const at = done.length ? ei + 1 : ei;
+  if (done.length) exercises.splice(ei, 1, Object.assign({}, old, { sets: done, group: '', groupKind: null }), entry);
+  else exercises[ei] = entry;
+  if (old.sets.some((x) => x.type === 'warmup') && !done.some((x) => x.type !== 'warmup')) {
+    const warm = warmupSetsForEntry(Object.assign({}, session, { exercises }), at, { catalog: Object.assign({}, catalog, { [exercise.id]: exercise }), gym, configs, profile, newId, force: true });
+    exercises[at] = Object.assign({}, entry, { sets: warm.concat(entry.sets) });
+  }
+  return fixCursor(session, Object.assign({}, session, { exercises }), at);
 }
 
 /* Следующий доступный вес вверх (dir > 0) или вниз от текущего: по списку весов зала, иначе шагом */

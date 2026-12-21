@@ -1,12 +1,16 @@
 /* История тренировок: список по месяцам, карточка тренировки с итогами и рекордами, правка и удаление. */
-import { html, useApp, useData, useState, navigate, goBack, todayYmd } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd } from '../../core.js';
 import { Page, Card, Confirm, Field } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { sortLogs, workoutSummary, findRecords, cardioPace, legacyCardioType } from '../../../domain/workout.js';
+import { sortLogs, workoutSummary, findRecords, cardioPace, legacyCardioType, blankSet, isEmptySet } from '../../../domain/workout.js';
+import { isCardio } from '../../../domain/exercises.js';
+import { uid } from '../../../data/ids.js';
+import { ExercisePicker } from '../../train/picker.js';
+import { toast } from '../../toast.js';
 import { toDisplay, fromDisplay, unitKey } from '../../../domain/units.js';
 import { useCatalog, exName, fmtSet, fmtDuration, recordLabel, weightUnit, fmtWeight, setTypeShort, cardioTypeLabel } from '../../train/catalog.js';
-import { NumIn } from '../../train/inputs.js';
+import { NumIn, CardioFields } from '../../train/inputs.js';
 import { startWorkout } from './train.js';
 import { StrengthKcalCard } from '../../train/zepp.js';
 
@@ -44,7 +48,7 @@ export function WorkoutHistory() {
   logs.forEach((w) => { const m = w.date.slice(0, 7); let g = months[months.length - 1]; if (!g || g.m !== m) months.push(g = { m, items: [] }); g.items.push(w); });
   return html`<${Page} title=${t('train.history')} icon="cal" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train" backLabel=${t('nav.train')}>
     ${!logs.length ? html`<div class="card empty">${t('train.history.empty')}</div>` : null}
-    ${months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')} · ${t('train.week.workouts', { count: g.items.length })}</div>
+    ${months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')} · ${g.items.length} ${t('train.week.workouts', { count: g.items.length })}</div>
       <div class="list">${g.items.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}</div>`)}
   <//>`;
 }
@@ -59,18 +63,66 @@ export function WorkoutLog({ route }) {
   const w = repos.workout.get(id);
   const [edit, setEdit] = useState(false);
   const [ask, setAsk] = useState(null);
+  const [picker, setPicker] = useState(false);
+  const added = useRef(new Set()); /* подходы, добавленные в этой правке: оставшиеся пустыми не сохраняются */
+  const dropRef = useRef(null);
+  dropRef.current = () => {
+    const cur = repos.workout.get(id);
+    if (!cur || !added.current.size) return;
+    let changed = false;
+    const exercises = cur.exercises.map((e) => {
+      const sets = e.sets.filter((x) => !(added.current.has(x.id) && isEmptySet(x, { exercise: cat.byId[e.exerciseId] || null, entry: e })));
+      if (sets.length === e.sets.length) return e;
+      changed = true;
+      return Object.assign({}, e, { sets });
+    }).filter((e) => e.sets.length);
+    added.current.clear();
+    if (changed) repos.workout.update(id, { exercises });
+  };
+  useEffect(() => () => dropRef.current(), []);
   if (!w) return html`<${Page} title=${t('train.history')} back="/train/history" backLabel=${t('train.history')}><div class="card empty">${t('train.log.none')}</div><//>`;
   const sum = workoutSummary(w);
+  const fresh = () => repos.workout.get(id);
   const upd = (patch) => repos.workout.update(w.id, patch);
-  const updEx = (ei, fn) => upd({ exercises: w.exercises.map((e, i) => (i === ei ? fn(e) : e)) });
+  const updEx = (ei, fn) => upd({ exercises: fresh().exercises.map((e, i) => (i === ei ? fn(e) : e)) });
   const updSet = (ei, si, patch) => updEx(ei, (e) => Object.assign({}, e, { sets: e.sets.map((x, j) => (j === si ? Object.assign({}, x, patch) : x)) }));
+  /* состав изменился — рекорды пересчитываются */
+  const setExercises = (exercises) => {
+    const cur = fresh();
+    if (cur) upd({ exercises, records: findRecords(Object.assign({}, cur, { exercises }), repos.workout.list()) });
+  };
+  const newSet = (from) => {
+    const x = Object.assign(blankSet(uid(), 'normal', null, from && from.perSide), { done: true });
+    if (from) ['weight', 'assist', 'reps', 'timeSec', 'distanceM'].forEach((k) => { x[k] = from[k] ?? null; });
+    added.current.add(x.id);
+    return x;
+  };
+  const addSet = (ei) => updEx(ei, (e) => Object.assign({}, e, { sets: e.sets.concat([newSet(e.sets.filter((x) => x.type !== 'warmup').pop())]) }));
+  function addExercise(ex) {
+    setPicker(false);
+    upd({ exercises: fresh().exercises.concat([{ id: uid(), exerciseId: ex.id, name: ex.name, planItemId: '', group: '', groupKind: null, target: null, sets: [newSet(null)], cardio: isCardio(ex) ? { inSteps: true } : null, notes: '', skipped: false }]) });
+  }
+  function removeExercise(ei) {
+    const list = fresh().exercises, gone = list[ei];
+    setExercises(list.filter((_, i) => i !== ei));
+    toast({ text: t('train.log.exRemoved', { name: exName(gone, cat.byId) }), action: { label: t('common.undo'), run: () => {
+      const cur = fresh();
+      if (!cur) return;
+      const back = cur.exercises.slice();
+      back.splice(Math.min(ei, back.length), 0, gone);
+      setExercises(back);
+    } } });
+  }
   function finishEdit() {
-    const cur = repos.workout.get(w.id);
-    const exercises = cur.exercises.filter((e) => e.sets.length);
-    const next = Object.assign({}, cur, { exercises });
-    upd({ exercises, records: findRecords(next, repos.workout.list()) });
+    dropRef.current();
+    setExercises(fresh().exercises.filter((e) => e.sets.length));
     setEdit(false);
   }
+  /* у записей, сохранённых раньше, нет «было» — берём из пересчёта */
+  const records = (w.records || []).some((r) => r.prev == null) ? (() => {
+    const again = findRecords(w, repos.workout.list());
+    return w.records.map((r) => (r.prev != null ? r : Object.assign({}, r, { prev: (again.find((x) => x.exerciseId === r.exerciseId && x.kind === r.kind) || {}).prev })));
+  })() : w.records || [];
   function repeat() {
     const plan = { id: null, name: w.name, programId: w.programId, sections: [{ id: 'm', kind: 'main', items: w.exercises.map((e) => ({ id: '', exerciseId: e.exerciseId, name: e.name, sets: e.sets.filter((x) => x.type !== 'warmup').length || 1, group: e.group, groupKind: e.groupKind })) }] };
     if (repos.workoutSession.get('current')) { navigate('/train/session'); return; }
@@ -86,36 +138,23 @@ export function WorkoutLog({ route }) {
       <div><small>${t('train.sum.setsT')}</small><b>${sum.sets}</b></div>
       <div><small>${t('train.sum.volume')}</small><b>${sum.volumeKg ? fmtNum(Math.round(toDisplay('weight', sum.volumeKg, units))) : '—'}</b><em>${sum.volumeKg ? weightUnit(units) : ''}</em></div>
     </div>
-    ${(w.records || []).length ? html`<${Card} title=${t('train.pr.title')} icon="target" color="#FF9F0A">
-      ${w.records.map((r) => html`<div class="kv"><span>${exName({ exerciseId: r.exerciseId }, cat.byId)} · ${recordLabel(r.kind)}</span><span><b>${fmtRecord(r.kind, r.value, units)}</b> <small class="hint">${t('train.pr.was', { v: fmtRecord(r.kind, r.prev, units) })}</small></span></div>`)}
+    ${records.length ? html`<${Card} title=${t('train.pr.title')} icon="target" color="#FF9F0A">
+      ${records.map((r) => html`<div class="kv"><span>${exName({ exerciseId: r.exerciseId }, cat.byId)} · ${recordLabel(r.kind)}</span><span><b>${fmtRecord(r.kind, r.value, units)}</b> <small class="hint">${t('train.pr.was', { v: fmtRecord(r.kind, r.prev, units) })}</small></span></div>`)}
     <//>` : null}
 
-    ${w.exercises.map((e, ei) => html`<div class="card pad wk-logex">
-      <div class="wk-exh"><button class="exn linkish grow" onClick=${() => e.exerciseId && navigate('/train/exercise/' + encodeURIComponent(e.exerciseId))}>${e.group ? html`<span class="wk-grp">${e.group}</span> ` : null}${exName(e, cat.byId)}</button>
-        ${edit ? html`<button class="small danger" onClick=${() => upd({ exercises: w.exercises.filter((_, i) => i !== ei) })}>${t('common.delete')}</button>` : null}</div>
-      ${e.sets.map((x, si) => edit ? html`<div class="wk-editset">
-          <span class="wk-sn">${x.type && x.type !== 'normal' ? setTypeShort(x.type) : si + 1}</span>
-          ${e.cardio ? html`
-            <${NumIn} value=${x.timeSec != null ? x.timeSec / 60 : null} digits=${1} label=${t('train.col.min')} placeholder=${t('train.col.min')} onCommit=${(v) => updSet(ei, si, { timeSec: v == null ? null : Math.round(v * 60) })}/>
-            <${NumIn} value=${x.distanceM != null ? toDisplay('distance', x.distanceM / 1000, units) : null} label=${t(unitKey('distance', units))} placeholder=${t(unitKey('distance', units))} onCommit=${(v) => updSet(ei, si, { distanceM: v == null ? null : Math.round(fromDisplay('distance', v, units) * 1000) })}/>` : html`
-            <${NumIn} value=${toDisplay('weight', x.weight, units)} label=${weightUnit(units)} placeholder=${weightUnit(units)} onCommit=${(v) => updSet(ei, si, { weight: v == null ? null : fromDisplay('weight', v, units) })}/>
-            ${x.timeSec != null && x.reps == null ? html`<${NumIn} mode="numeric" value=${x.timeSec} label=${t('train.col.sec')} placeholder=${t('train.col.sec')} onCommit=${(v) => updSet(ei, si, { timeSec: v == null ? null : Math.round(v) })}/>`
-              : html`<${NumIn} mode="numeric" value=${x.reps} label=${t('train.col.reps')} placeholder=${t('train.col.reps')} onCommit=${(v) => updSet(ei, si, { reps: v == null ? null : Math.round(v) })}/>`}
-            <${NumIn} value=${x.rir} label="RIR" placeholder="RIR" onCommit=${(v) => updSet(ei, si, { rir: v })}/>`}
-          <button class="small icn danger" aria-label=${t('train.set.delete')} onClick=${() => updEx(ei, (ex) => Object.assign({}, ex, { sets: ex.sets.filter((_, j) => j !== si) }))}><${Icon} name="close" size=${14}/></button>
-        </div>` : html`<div class="wk-logset"><span class="wk-sn">${x.type && x.type !== 'normal' ? setTypeShort(x.type) : si + 1}</span><span>${fmtSet(x, units, { cardio: !!e.cardio })}</span>${x.rir != null ? html`<span class="hint">RIR ${fmtNum(x.rir)}</span>` : null}</div>`)}
-      ${e.cardio ? html`<div class="hint">${cardioLine(e, units)}</div>` : null}
-      ${e.notes ? html`<div class="hint">${e.notes}</div>` : null}
-    </div>`)}
+    ${w.exercises.map((e, ei) => html`<${LogExercise} key=${e.id || ei} e=${e} ei=${ei} edit=${edit} ex=${cat.byId[e.exerciseId]} byId=${cat.byId} units=${units}
+      onSet=${updSet} onEx=${(patch) => updEx(ei, (x) => Object.assign({}, x, patch))} onAddSet=${() => addSet(ei)} onRemove=${() => removeExercise(ei)}
+      onRemoveSet=${(si) => updEx(ei, (x) => Object.assign({}, x, { sets: x.sets.filter((_, j) => j !== si) }))}/>`)}
+    ${edit ? html`<button class="primary wk-add" onClick=${() => setPicker(true)}><${Icon} name="plus"/>${t('train.ex.add')}</button>` : null}
+    <${ExercisePicker} open=${picker} onClose=${() => setPicker(false)} onPick=${addExercise}/>
 
-    ${!cardioOnly(w) ? html`<${StrengthKcalCard} log=${w} onStats=${(stats) => upd({ stats })}/>` : null}
+    ${!cardioOnly(w) ? html`<${StrengthKcalCard} log=${w} collapsed=${true} onStats=${(stats) => upd({ stats })}/>` : null}
 
     ${edit ? html`<div class="card pad">
       <${Field} label=${t('train.session.name')}><input value=${w.name} onInput=${(ev) => upd({ name: ev.currentTarget.value })}/><//>
       <${Field} label=${t('train.session.date')}><input type="date" value=${w.date} onChange=${(ev) => { const v = ev.currentTarget.value; if (v) upd({ date: v }); }}/><//>
       <div class="grid2">
         <label class="fld"><span class="lbl">${t('train.sum.durationMin')}</span><${NumIn} mode="numeric" value=${w.durationSec != null ? Math.round(w.durationSec / 60) : null} label=${t('train.sum.durationMin')} onCommit=${(v) => upd({ durationSec: v == null ? null : Math.round(v * 60) })}/></label>
-        ${cardioOnly(w) ? [['avgHr', 'train.stats.avgHr'], ['kcalWatch', 'train.stats.kcalWatch'], ['steps', 'train.stats.steps']].map(([k, l]) => html`<label class="fld"><span class="lbl">${t(l)}</span><${NumIn} mode="numeric" value=${w.stats && w.stats[k]} label=${t(l)} onCommit=${(v) => upd({ stats: Object.assign({}, w.stats, { [k]: v == null ? null : Math.round(v) }) })}/></label>`) : null}
       </div>
       <${Field} label=${t('train.session.notes')}><textarea value=${w.notes} onInput=${(ev) => upd({ notes: ev.currentTarget.value })}></textarea><//>
       <button class="danger" style="width:100%" onClick=${() => setAsk(true)}>${t('train.log.delete')}</button>
@@ -125,6 +164,45 @@ export function WorkoutLog({ route }) {
       <button class="wk-more" onClick=${repeat}>${t('train.log.repeat')}</button>`}
     ${ask ? html`<${Confirm} text=${t('train.log.deleteAsk')} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(null)} onYes=${async () => { setAsk(null); await repos.workout.remove(w.id); goBack('/train/history'); }}/>` : null}
   <//>`;
+}
+
+/* Упражнение в записи: просмотр или правка. Номера подходов считают только рабочие. */
+function LogExercise({ e, ei, edit, ex, byId, units, onSet, onEx, onAddSet, onRemove, onRemoveSet }) {
+  const cardio = !!e.cardio;
+  const metrics = (ex && ex.metrics) || ['weight', 'reps'];
+  const only = (m) => metrics.includes(m) && !metrics.includes('reps');
+  const load = metrics.includes('assist') ? 'assist' : 'weight';
+  const second = (x) => (only('time') || (x.timeSec != null && x.reps == null) ? 'time' : only('distance') || (x.distanceM != null && x.reps == null) ? 'distance' : 'reps');
+  const secondLabel = (k) => (k === 'time' ? t('train.col.sec') : k === 'distance' ? t('unit.m') : t('train.col.reps'));
+  let work = 0;
+  const num = (x) => { if (x.type !== 'warmup') work++; return x.type && x.type !== 'normal' ? setTypeShort(x.type) : work; };
+  return html`<div class="card pad wk-logex">
+    <div class="wk-exh"><button class="exn linkish grow" onClick=${() => e.exerciseId && navigate('/train/exercise/' + encodeURIComponent(e.exerciseId))}>${e.group ? html`<span class="wk-grp">${e.group}</span> ` : null}${exName(e, byId)}</button>
+      ${edit ? html`<button class="small danger" onClick=${onRemove}>${t('common.delete')}</button>` : null}</div>
+    ${edit && e.sets.length ? html`<div class="wk-edithead"><span>${t('train.col.set')}</span>${cardio
+      ? html`<span>${t('train.col.min')}</span><span>${t(unitKey('distance', units))}</span><span></span>`
+      : html`<span>${load === 'assist' ? t('train.col.assist') : weightUnit(units)}</span><span>${secondLabel(second(e.sets[e.sets.length - 1]))}</span><span>RIR</span>`}<span></span></div>` : null}
+    ${e.sets.map((x, si) => {
+      const n = num(x);
+      if (!edit) return html`<div class="wk-logset"><span class="wk-sn">${n}</span><span>${fmtSet(x, units, { cardio })}</span>${x.rir != null ? html`<span class="hint">RIR ${fmtNum(x.rir)}</span>` : null}</div>`;
+      const k = second(x);
+      return html`<div class="wk-editset">
+        <span class="wk-sn">${n}</span>
+        ${cardio ? html`
+          <${NumIn} value=${x.timeSec != null ? x.timeSec / 60 : null} digits=${1} label=${t('train.col.min')} onCommit=${(v) => onSet(ei, si, { timeSec: v == null ? null : Math.round(v * 60) })}/>
+          <${NumIn} value=${x.distanceM != null ? toDisplay('distance', x.distanceM / 1000, units) : null} label=${t(unitKey('distance', units))} onCommit=${(v) => onSet(ei, si, { distanceM: v == null ? null : Math.round(fromDisplay('distance', v, units) * 1000) })}/>
+          <span></span>` : html`
+          <${NumIn} value=${toDisplay('weight', x[load], units)} label=${weightUnit(units)} onCommit=${(v) => onSet(ei, si, { [load]: v == null ? null : fromDisplay('weight', v, units) })}/>
+          <${NumIn} mode="numeric" value=${k === 'time' ? x.timeSec : k === 'distance' ? x.distanceM : x.reps} label=${secondLabel(k)} onCommit=${(v) => onSet(ei, si, { [k === 'time' ? 'timeSec' : k === 'distance' ? 'distanceM' : 'reps']: v == null ? null : Math.round(v) })}/>
+          <${NumIn} value=${x.rir} label="RIR" onCommit=${(v) => onSet(ei, si, { rir: v })}/>`}
+        <button class="small icn danger" aria-label=${t('train.set.delete')} onClick=${() => onRemoveSet(si)}><${Icon} name="close" size=${14}/></button>
+      </div>`;
+    })}
+    ${edit && !cardio ? html`<div class="acts wk-acts"><button class="small wk-addset" onClick=${onAddSet}>${t('train.set.add')}</button></div>` : null}
+    ${cardio && edit ? html`<${CardioFields} e=${e} onEx=${onEx}/>` : null}
+    ${cardio && !edit ? html`<div class="hint">${cardioLine(e, units)}</div>` : null}
+    ${e.notes ? html`<div class="hint">${e.notes}</div>` : null}
+  </div>`;
 }
 
 export function fmtRecord(kind, v, units) {

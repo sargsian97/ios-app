@@ -118,6 +118,7 @@ export const WorkoutPlan = model({
     sections: f.array(f.shape({ id: f.string({ def: '' }), name: f.string({ def: '' }), kind: f.enum(['main', 'warmup', 'finisher']), items: f.array(PlanExercise, { max: 60 }) }), { max: 10 }),
     notes: f.string({ def: '' }),
     archived: f.bool(),
+    since: f.date(), /* шаблон программы: с какого дня действует расписание (раньше — не «пропущена») */
     legacyKey: f.string({ def: '' }) /* A / B / C из журнала */
   }
 });
@@ -167,7 +168,7 @@ const SetLog = f.shape({
   restSec: f.number({ min: 0, max: 86400 }),
   durSec: f.number({ min: 0, max: 86400 }),
   /* цель: что предложено; expanded / reason — от умной прогрессии (повторы вне диапазона и почему) */
-  target: f.shape({ weight: f.number({ min: 0 }), reps: f.number({ min: 0 }), rir: f.number({ min: 0 }), timeSec: f.number({ min: 0 }), distanceM: f.number({ min: 0 }), assist: f.number({ min: 0 }), expanded: f.bool(), reason: f.string({ def: '' }) }, { nullable: true })
+  target: f.shape({ weight: f.number({ min: 0 }), reps: f.number({ min: 0 }), rir: f.number({ min: 0 }), timeSec: f.number({ min: 0 }), distanceM: f.number({ min: 0 }), assist: f.number({ min: 0 }), expanded: f.bool(), reason: f.string({ def: '' }), pinned: f.bool() /* цель задана правкой подхода выше — прогрессия не переписывает */ }, { nullable: true })
 });
 
 /* Кардио-сессия: время и дистанция — в подходе, остальное здесь */
@@ -235,7 +236,7 @@ export const Workout = model({
   fields: Object.assign({}, sessionFields, {
     finishedAt: f.timestamp(),
     durationSec: f.number({ min: 0, max: 86400 * 2 }),
-    records: f.array(f.shape({ exerciseId: f.ref(), kind: f.string({ def: '' }), value: f.number() }), { max: 200 }),
+    records: f.array(f.shape({ exerciseId: f.ref(), kind: f.string({ def: '' }), value: f.number(), prev: f.number() }), { max: 200 }),
     source: f.enum(['app', 'legacy', 'import'])
   })
 });
