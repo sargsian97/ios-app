@@ -721,7 +721,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .prog-day{font-weight:600}
 .prog-days{margin:8px -4px 0}
 .prog-days .lrow.rest{opacity:.55}
-.prog-empty p{margin:0 0 12px;line-height:1.4}
 .prog-stages{display:flex;flex-direction:column;gap:14px;padding:20px}
 .prog-stage{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:600;transition:color .2s}
 .prog-stage .dot{width:22px;height:22px;border-radius:11px;border:2px solid var(--input);display:grid;place-items:center;flex:none}

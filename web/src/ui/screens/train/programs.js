@@ -2,7 +2,7 @@
    цель, опыт, дни и время, зал, сплит, акценты на мышцы, исключения, периодизация и делоад →
    этапы сборки → предпросмотр с заменой упражнений → сохранение (прежняя активная программа уходит в архив). */
 import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '../../core.js';
-import { Page, Card, Segmented, Field, Confirm } from '../../kit.js';
+import { Page, Card, Segmented, Field, Confirm, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, hasKey, fmtNum } from '../../../i18n/index.js';
 import { generateProgram, splitsFor, activeProgram, programWeekMods, plannedSets, GOALS, EXPERIENCE } from '../../../domain/training-program.js';
@@ -71,10 +71,8 @@ export function ProgramList() {
           : html`<div class="lrow rest"><span class="lico"><span class="wk-wd">${wdShort(i)}</span></span><span class="ltext"><span class="ls">${t('prog.rest')}</span></span></div>`;
       })}</div>
       <div class="row" style="margin-top:10px"><button class="grow" onClick=${() => archive(active)}>${t('prog.archive')}</button></div>
-    </div>` : html`<div class="card pad empty prog-empty">
-      <p>${t('prog.none')}</p>
-      <button class="primary" onClick=${() => navigate('/train/program/new')}>${t('prog.create')}</button>
-    </div>`}
+    </div>` : html`<${Empty} icon="bolt" text=${t('prog.none')}>
+      <button class="primary" onClick=${() => navigate('/train/program/new')}>${t('prog.create')}</button><//>`}
     ${others.length ? html`<div class="ltitle">${t('prog.others')}</div><div class="list">${others.map((p) => html`<div class="lrow">
       <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${[p.split ? splitLabel(p.split) : '', p.startDate || ''].filter(Boolean).join(' · ')}</span></span>
       <button class="small" onClick=${() => setStatus(p, 'active')}>${t('prog.activate')}</button>
@@ -155,6 +153,7 @@ export function ProgramGenerator() {
   if (step === 'preview' && res) {
     const vol = plannedSets(res.plans, cat.byId);
     const top = Object.entries(vol).sort((a, b) => b[1] - a[1]);
+    const idle = PRIORITY_MUSCLES.filter((m) => !vol[m] && o.priorities[m] !== 'less'); /* крупные мышцы, которым не досталось ни подхода */
     return html`<${Page} title=${t('prog.preview')} back="/train/programs" backLabel=${t('prog.title')}>
       <div class="card pad">
         <${Field} label=${t('prog.name')}><input value=${name} onInput=${(e) => setName(e.currentTarget.value)}/><//>
@@ -168,6 +167,7 @@ export function ProgramGenerator() {
       </div>`)}
       <div class="card pad"><div class="rl">${t('prog.volume')}</div>
         <div class="prog-vol">${top.slice(0, 12).map(([m, v]) => html`<span><b>${fmtNum(v, 1)}</b> ${muscleLabel(m)}</span>`)}</div>
+        ${idle.length ? html`<div class="banner warnb" style="margin:12px 0 0">${t('prog.idle', { list: idle.map((m) => muscleLabel(m).toLowerCase()).join(', ') })}</div>` : null}
       </div>
       <button class="primary wk-add" onClick=${save}>${t('prog.save')}</button>
       <button class="wk-more" onClick=${() => setStep('form')}>${t('prog.back')}</button>

@@ -173,7 +173,7 @@ export function hasMetric(e, m) { return !!e && (e.metrics || []).includes(m); }
 export function isCardio(e) { return !!e && (e.type === 'cardio' || e.category === 'cardio'); }
 
 /* Похожие упражнения для замены: тот же паттерн и общие основные мышцы; available — фильтр (например, по залу) */
-export function similarExercises(ex, list, { available = null, limit = 30 } = {}) {
+export function similarExercises(ex, list, { available = null, limit = 30, usage = {} } = {}) {
   if (!ex) return [];
   const pm = new Set(ex.primaryMuscles || []);
   const scored = [];
@@ -186,6 +186,7 @@ export function similarExercises(ex, list, { available = null, limit = 30 } = {}
     if (e.pattern === ex.pattern) score += 15;
     if (e.type === ex.type) score += 5;
     if (e.source !== 'library') score += 3;
+    if (usage[e.id]) score += 20; /* уже делал — знаешь технику и вес */
     scored.push([score, e]);
   });
   scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name, 'ru'));

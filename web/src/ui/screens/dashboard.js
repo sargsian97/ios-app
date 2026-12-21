@@ -18,7 +18,7 @@ import { nowTime } from '../food/parts.js';
 import { StepsSheet, stepsWeek } from '../train/steps.js';
 import { forecastGoalDate, diffDays, WEIGHT_STALE_DAYS } from '../../domain/calc/index.js';
 import { wdShort, useCatalog, fmtClock } from '../train/catalog.js';
-import { suggestPlan, planItems, sortLogs, workoutSummary } from '../../domain/workout.js';
+import { suggestPlan, planItems, sortLogs, workoutSummary, workingProgress } from '../../domain/workout.js';
 import { activeProgram, programWeekMods } from '../../domain/training-program.js';
 import { startWorkout, sortPlans } from './train/train.js';
 import { useNow } from '../train/timer.js';
@@ -159,8 +159,7 @@ function NowCard({ today }) {
   const s = repos.workoutSession.get('current');
   const now = useNow(!!s, 1000);
   if (s) {
-    const total = s.exercises.reduce((n, x) => n + (x.skipped ? 0 : x.sets.length), 0);
-    const done = s.exercises.reduce((n, x) => n + x.sets.filter((y) => y.done).length, 0);
+    const { done, total } = workingProgress(s);
     return html`<button class="card pad wk-active" onClick=${() => navigate('/train/session')}>
       <div class="rl">${t('train.active')}</div>
       <div class="wk-today-h"><b>${s.name || t('train.session.untitled')}</b><span class="wk-clock"><${Icon} name="timer"/>${fmtClock((now - Date.parse(s.startedAt)) / 1000)}</span></div>

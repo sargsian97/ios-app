@@ -38,6 +38,7 @@ const P = {
   repeat: '<path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4.5 15M4.5 19.5V15H9"/>',
   swap: '<path d="M7 7.5h11.5l-3-3M17 16.5H5.5l3 3"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  skip: '<path d="M6.5 6.4v11.2a.7.7 0 0 0 1.1.6l8-5.6a.7.7 0 0 0 0-1.2l-8-5.6a.7.7 0 0 0-1.1.6z" fill="currentColor" stroke="none"/><path d="M18.5 6v12"/>',
   play: '<path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z" fill="currentColor" stroke="none"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',

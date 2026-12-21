@@ -4,7 +4,7 @@ import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '
 import { Page, Sheet, Field, Toggle, List, Row } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { buildSession, suggestPlan, planItems, sortLogs, workoutSummary, cardioExerciseId, previousSets, groupPlans } from '../../../domain/workout.js';
+import { buildSession, suggestPlan, planItems, sortLogs, workoutSummary, cardioExerciseId, previousSets, groupPlans, workingProgress } from '../../../domain/workout.js';
 import { addDays, weekStart, workoutsBetween } from '../../../data/journal.js';
 import { toDisplay, fromDisplay, unitKey } from '../../../domain/units.js';
 import { uid } from '../../../data/ids.js';
@@ -189,8 +189,7 @@ function GymLine() {
 
 export function ActiveCard({ s }) {
   const now = useNow(true, 1000);
-  const total = s.exercises.reduce((n, e) => n + (e.skipped ? 0 : e.sets.length), 0);
-  const done = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+  const { done, total } = workingProgress(s);
   const restLeft = s.rest ? s.rest.targetSec - (now - Date.parse(s.rest.startedAt)) / 1000 : null;
   return html`<button class="card pad wk-active" onClick=${() => navigate('/train/session')}>
     <div class="rl">${t('train.active')}</div>

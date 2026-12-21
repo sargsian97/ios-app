@@ -201,7 +201,7 @@ await shot('10-settings');
 
 /* залы: гаражный шаблон */
 await go('#/train/gyms');
-await p.locator('.wk-add').click(); await wait(500);
+await p.locator('.emptyc .primary').click(); await wait(500);
 await p.locator('.sheet .lrow', { hasText: 'Гаражный зал' }).click(); await wait(900);
 check('редактор зала: блины из шаблона', await p.locator('.gy-row').count() === 6);
 await p.locator('.fld input').first().fill('Мой гараж');
@@ -253,8 +253,8 @@ await shot('16-levels');
 
 /* программа: мастер → этапы → предпросмотр → сохранение */
 await go('#/train/programs');
-check('программы: пусто, есть кнопка', await p.locator('.prog-empty').count() === 1);
-await p.locator('.prog-empty button').click(); await wait(600);
+check('программы: пусто, есть кнопка', await p.locator('.emptyc').count() === 1);
+await p.locator('.emptyc .primary').click(); await wait(600);
 await p.locator('.segw', { hasText: 'Дней в неделю' }).getByRole('radio', { name: '4' }).click(); await wait(200);
 check('мастер: сплиты под 4 дня', await p.locator('.prog-splits .lrow').count() === 4, await p.locator('.prog-splits .lrow').count());
 await p.locator('.prog-focus .chip', { hasText: 'Бицепс' }).click();

@@ -1,6 +1,6 @@
 /* История тренировок: список по месяцам, карточка тренировки с итогами и рекордами, правка и удаление. */
 import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd } from '../../core.js';
-import { Page, Card, Confirm, Field } from '../../kit.js';
+import { Page, Card, Confirm, Field, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
 import { sortLogs, workoutSummary, findRecords, cardioPace, legacyCardioType, blankSet, isEmptySet } from '../../../domain/workout.js';
@@ -47,7 +47,7 @@ export function WorkoutHistory() {
   const months = [];
   logs.forEach((w) => { const m = w.date.slice(0, 7); let g = months[months.length - 1]; if (!g || g.m !== m) months.push(g = { m, items: [] }); g.items.push(w); });
   return html`<${Page} title=${t('train.history')} back="/train" backLabel=${t('nav.train')}>
-    ${!logs.length ? html`<div class="card empty">${t('train.history.empty')}</div>` : null}
+    ${!logs.length ? html`<${Empty} icon="train" text=${t('train.history.empty')}><button class="primary" onClick=${() => navigate('/train')}>${t('train.history.go')}</button><//>` : null}
     ${months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')} · ${g.items.length} ${t('train.week.workouts', { count: g.items.length })}</div>
       <div class="list">${g.items.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}</div>`)}
   <//>`;

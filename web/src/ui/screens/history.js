@@ -70,6 +70,9 @@ export function History({ route }) {
     mn++; mEat += dayTotals(repos.foodEntry.byDate(d), doc).kcal || 0; mBurn += burnFor(app, d, today).kcal;
   }
 
+  /* без программы и без единой записи еды цель и расход были бы числами «из головы» */
+  const known = budget.source === 'program' || foodDays.size > 0;
+
   async function deleteDay() {
     setAsk(false);
     await store.batch(['foodEntries', 'workoutLogs', 'stepsEntries'].flatMap((col) => store.list(col).filter((d) => d.date === sel).map((d) => ({ op: 'remove', col, id: d.id })))
@@ -126,10 +129,10 @@ export function History({ route }) {
           <span class="lv">${steps != null ? fmtNum(steps) : '—'}</span>
           <${Icon} name="right" cls="chev"/></button>
       </div>
-      <div class="kv" style="margin-top:10px"><span>${t('hist.target')} · ${t(budget.source === 'program' ? 'hist.src.program' : 'hist.src.journal')}</span><span>${budget.kcal ? energy.fmt(budget.kcal) + ' ' + energy.unit : '—'}</span></div>
+      ${known ? html`<div class="kv" style="margin-top:10px"><span>${t('hist.target')} · ${t(budget.source === 'program' ? 'hist.src.program' : 'hist.src.journal')}</span><span>${budget.kcal ? energy.fmt(budget.kcal) + ' ' + energy.unit : '—'}</span></div>
       <div class="kv"><span>${t('hist.burned')}</span><span>${energy.fmt(burn.kcal)} ${energy.unit}</span></div>
       ${hasFood ? (sel < today ? html`<div class="kv tot"><span>${t('hist.balance')}</span><span>${fmtSigned(toE(totals.kcal) - toE(burn.kcal))} ${energy.unit}</span></div>` : html`<div class="hint">${t('hist.openDay')}</div>`) : null}
-      <div class="hint" style="margin-top:8px">${t('hist.week', { d: fmtDate(week.from) + ' – ' + fmtDate(week.to) })}: ${week.n ? t('hist.weekV', { e: energy.fmt(week.eat), b: energy.fmt(week.bur), w: week.w1 != null ? fmtWeight(week.w1, units) + (week.w0 != null ? ' (' + fmtSigned(week.w1 - week.w0, 1) + ')' : '') : '—' }) : t('hist.weekNone')}</div>
+      <div class="hint" style="margin-top:8px">${t('hist.week', { d: fmtDate(week.from) + ' – ' + fmtDate(week.to) })}: ${week.n ? t('hist.weekV', { e: energy.fmt(week.eat), b: energy.fmt(week.bur), w: week.w1 != null ? fmtWeight(week.w1, units) + (week.w0 != null ? ' (' + fmtSigned(week.w1 - week.w0, 1) + ')' : '') : '—' }) : t('hist.weekNone')}</div>` : html`<div class="hint" style="margin-top:10px">${t('hist.unknown')}</div>`}
       ${entries.length || logs.length || steps != null || marks ? html`<button class="danger" style="width:100%;margin-top:12px" onClick=${() => setAsk(true)}>${t('hist.delete')}</button>` : null}
     </div>
 

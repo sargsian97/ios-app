@@ -470,7 +470,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 @keyframes recPulse{50%{opacity:.35}}
 .wk-head button.wk-fin.primary{height:44px;padding:0 16px;border-radius:22px;font-size:15px;color:#fff;background:#1F8A3B}
 .wk-titlerow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 4px 8px}
-.wk-titlerow .wk-title{margin:0;min-width:0;font-family:var(--num);font-size:34px;line-height:40px;letter-spacing:-.8px}
+.wk-titlerow .wk-title{margin:0;min-width:0;font-family:var(--num);font-size:26px;line-height:32px;letter-spacing:-.6px}
 .wk-count{font-size:15px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wk-segs{display:flex;gap:4px;height:6px;margin:0 4px 10px}
 .wk-segs i{flex-basis:0;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--k-str) 55%,#fff) var(--p),var(--track) var(--p))}
@@ -505,32 +505,30 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .wk-acts .small{height:40px;border-radius:20px;color:var(--ink2);background:var(--soft)}
 .wk-acts .wk-addset{color:var(--t-str);background:color-mix(in srgb,var(--k-str) 14%,transparent)}
 /* панель отдыха */
-.no-tabs .wk-page{padding-bottom:240px}
-.wk-rest{left:12px;right:12px;padding:14px 14px 14px 16px;display:flex;flex-direction:column;gap:12px;border-radius:30px;background:var(--glass-float);
+.no-tabs .wk-page{padding-bottom:150px}
+.wk-rest{left:12px;right:12px;padding:10px 12px 10px 10px;display:flex;align-items:center;gap:8px;border-radius:34px;background:var(--glass-float);
   -webkit-backdrop-filter:blur(30px) saturate(200%) brightness(1.08);backdrop-filter:blur(30px) saturate(200%) brightness(1.08);box-shadow:var(--float-rim),0 24px 50px -10px rgba(0,0,0,.6)}
 .no-tabs .wk-rest{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-.wr-top{display:flex;align-items:center;gap:14px}
-.wr-ring{--rc:var(--accent);flex:none}
+.wr-top{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding-left:10px}
+.wk-rest .wr-ring{--rc:var(--accent);flex:none;width:48px;height:48px;padding:0;border-radius:24px;background:none;box-shadow:none}
 .wr-ring .rg-c .i{width:20px;height:20px;color:var(--accent)}
+.wk-rest.over .wr-ring{--rc:var(--ok)}
+.wk-rest.over .wr-ring .rg-c .i{color:var(--ok)}
 .wr-ring .rg-v{animation:none;transition:stroke-dasharray .5s linear}
 .wk-rest .wk-rest-t{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left;line-height:1.15}
-.wk-rest .wk-rest-t small{font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink2)}
-.wk-rest .wk-rest-t b{font-size:34px;font-weight:700;letter-spacing:-.6px;color:var(--ink)}
-.wk-rest.over{--rest-c:var(--ok)}
+.wk-rest .wk-rest-t small{font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-rest .wk-rest-t b{font-size:26px;font-weight:700;letter-spacing:-.6px;color:var(--ink)}
 .wk-rest.over .wk-rest-t b{color:var(--ok)}
 .wk-rest.work .wk-rest-t b{color:var(--accent)}
+.wk-rest .wk-rest-t b.hit{color:var(--ok)}
+.wk-rest .wk-rest-t em{font-size:17px;font-weight:500;font-style:normal;letter-spacing:0;color:var(--muted)}
 .wk-rest .wk-rest-t .wr-sm{font-size:20px}
-.wk-rest .wk-rest-t .wr-next{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wr-adj{display:flex;flex-direction:column;gap:4px}
-.wr-adj .small{position:relative;width:64px;height:40px;padding:0;border-radius:20px;font-size:14px;color:var(--ink);background:var(--soft)}
+.wr-adj{display:flex;gap:4px}
+.wr-adj .small{position:relative;width:42px;height:42px;padding:0;border-radius:21px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--soft)}
 .wr-adj .small::before{content:'';position:absolute;inset:-2px 0}
-.wr-acts{display:flex;gap:8px}
-.wr-skip{flex:1;height:50px;border-radius:25px;font-size:16px;color:var(--ink);background:var(--soft);box-shadow:inset 0 1px 0 var(--hi)}
+.wk-rest button.wr-go{flex:none;height:48px;padding:0 18px;border-radius:24px;font-size:16px;background:var(--accent-fill)}
 /* тост (рекорд, отмена) — над панелью отдыха, а не поверх её кнопок */
-.no-tabs:has(.wk-rest) .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
-.no-tabs:has(.wk-rest.work) .toast,.no-tabs:has(.wk-rest.ready) .toast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
-.wk-rest button.wr-go{flex:1.4;height:50px;border-radius:25px;font-size:16px;background:var(--accent-fill)}
-.wk-rest.ready button.wr-go{flex:none;padding:0 20px}
+.no-tabs:has(.wk-rest) .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 /* ---------- 17. «Упражнение» (макет Exercise) ---------- */
 .navbar{justify-content:space-between}
@@ -668,6 +666,13 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bphoto>.hint{display:none}
 
 /* ---------- 20. Внутренние экраны ---------- */
+.emptyc{display:flex;flex-direction:column;align-items:center;padding:28px 24px;text-align:center}
+.em-i{width:60px;height:60px;margin-bottom:14px;display:grid;place-items:center;border-radius:20px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.emptyc p{max-width:290px;margin:0;font-size:15px;line-height:21px;color:var(--ink2)}
+.emptyc .primary{min-width:190px;margin-top:18px}
+/* под закреплённой кнопкой мастера содержимое гаснет, а не просвечивает */
+.onboarding::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(110px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 42%);pointer-events:none;z-index:7}
+.consent input{width:22px;height:22px;flex:none;accent-color:var(--accent-fill)}
 .tdee-p{margin:18px 0 4px}
 .ltitle.tdee-p:first-of-type{margin-top:4px}
 .whero .tstatus{align-self:flex-start}
@@ -697,6 +702,8 @@ button.small.icn::before{content:'';position:absolute;inset:-5px}
 }
 
 /* ---------- 21. Тренировки: правки ---------- */
+.wk-cont{margin-top:14px;height:48px;border-radius:24px;font-size:16px;font-weight:600;color:#fff;background:var(--acc-train-fill)}
+.kv b{white-space:nowrap}
 .wk-wds{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .wk-wds .pill{min-width:0;padding:0}
 .wk-meta{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px}

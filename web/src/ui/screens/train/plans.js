@@ -1,7 +1,7 @@
 /* Шаблоны тренировок: список, редактор (упражнения с целями: подходы, повторы или время, вес, RIR, отдых,
    суперсеты, варианты), день недели, запуск. Полный конструктор программ — этап 9. */
 import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd } from '../../core.js';
-import { Page, Confirm, Field } from '../../kit.js';
+import { Page, Confirm, Field, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t } from '../../../i18n/index.js';
 import { planItems, groupPlans } from '../../../domain/workout.js';
@@ -32,7 +32,7 @@ export function PlanList({ route }) {
     <div class="pills" role="radiogroup">${[[false, 'train.plan.active'], [true, 'train.lib.archived']].map(([v, l]) => html`<button role="radio" aria-checked=${archived === v} class=${'pill sm' + (archived === v ? ' on' : '')} onClick=${() => setArchived(v)}>${t(l)}</button>`)}</div>
     ${groups.map((g) => html`${titled ? html`<div class="ltitle">${g.programId ? t('train.plan.ofProgram', { name: g.name }) : t('train.plan.own')}</div>` : null}
       <div class="list">${g.plans.map(row)}</div>`)}
-    ${!plans.length ? html`<div class="card empty">${archived ? t('train.plan.noArchived') : t('train.plan.none')}</div>` : null}
+    ${!plans.length ? html`<${Empty} icon="list" text=${archived ? t('train.plan.noArchived') : t('train.plan.none')}>${archived ? null : html`<button class="primary" onClick=${() => navigate('/train/plan/new')}>${t('train.plan.new')}</button>`}<//>` : null}
     <p class="lfoot">${t('train.plan.foot')}</p>
   <//>`;
 }

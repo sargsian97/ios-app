@@ -1,6 +1,6 @@
 /* Рецепты: список и редактор (ингредиенты, вложенные рецепты, шаги, время, вес готового, порции). */
 import { html, useApp, useData, useState, useEffect, navigate, goBack } from '../../core.js';
-import { Page, Card, Field, Sheet, Confirm, SearchBox } from '../../kit.js';
+import { Page, Card, Field, Sheet, Confirm, SearchBox, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
 import { useEnergy, num, macroLine, per100Text, perText, unitName, Spinner } from '../../food/parts.js';
@@ -14,7 +14,7 @@ export function Recipes() {
   const energy = useEnergy();
   const list = repos.recipe.list((r) => !r.archived).sort((a, b) => a.name.localeCompare(b.name));
   return html`<${Page} title=${t('food.recipes')} back="/food" backLabel=${t('nav.food')}
-      right=${html`<button class="small" onClick=${() => navigate('/food/recipe/new')}>${t('food.recipe.new')}</button>`}>
+      right=${list.length ? html`<button class="small" onClick=${() => navigate('/food/recipe/new')}>${t('food.recipe.new')}</button>` : null}>
     ${list.length ? html`<div class="list">${list.map((r) => {
       const s = recipeSummary(repos, r);
       const perServing = recipePortion(r, s.totals, { servings: 1 });
@@ -22,7 +22,7 @@ export function Recipes() {
         <span class="ltext"><span class="ll">${r.name}</span>
           <span class="ls">${t('food.recipe.perServing', { k: energy.fmt(perServing.kcal || 0), u: energy.unit })} · ${t('food.recipe.servingsN', { count: r.servings || 1 })}</span></span>
         <${Icon} name="right" cls="chev"/></button>`;
-    })}</div>` : html`<div class="card pad empty">${t('food.recipe.empty')}</div>`}
+    })}</div>` : html`<${Empty} icon="food" text=${t('food.recipe.empty')}><button class="primary" onClick=${() => navigate('/food/recipe/new')}>${t('food.recipe.new')}</button><//>`}
   <//>`;
 }
 

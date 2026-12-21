@@ -1,6 +1,6 @@
 /* Мои продукты, избранное, настройки дневника и данные по дням. */
 import { html, useApp, useData, useState, navigate, todayYmd } from '../../core.js';
-import { Page, Card, Segmented, Toggle, Field } from '../../kit.js';
+import { Page, Card, Segmented, Toggle, Field, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtDate } from '../../../i18n/index.js';
 import { useEnergy, per100Text, perText, addDays } from '../../food/parts.js';
@@ -29,7 +29,7 @@ export function FoodLibrary() {
     ${list.length ? html`<div class="list results">${list.map((x) => html`<button class="lrow rrow" onClick=${() => navigate(x.kind === 'recipe' ? '/food/recipe/' + x.doc.id : '/food/item/' + x.doc.id)}>
       <span class="ltext"><span class="ll">${x.fav ? '★ ' : ''}${x.doc.name}</span><span class="ls">${x.kind === 'recipe' ? t('food.recipe.badge') : (x.doc.brand ? x.doc.brand + ' · ' : '') + per100Text(x.doc.nutrients, energy) + ' ' + perText(x.doc)}</span></span>
       ${x.doc.source && !['user', 'legacy', 'basic'].includes(x.doc.source) ? html`<span class="lbadge">${sourceLabel(x.doc.source)}</span>` : null}
-      <${Icon} name="right" cls="chev"/></button>`)}</div>` : html`<div class="card pad empty">${t('food.lib.empty')}</div>`}
+      <${Icon} name="right" cls="chev"/></button>`)}</div>` : html`<${Empty} icon="food" text=${t('food.lib.empty')}/>`}
     <div class="hint" style="margin:0 6px">${t('food.lib.hint')}</div>
   <//>`;
 }

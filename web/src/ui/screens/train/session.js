@@ -3,10 +3,10 @@
    таймер отдыха и «Начать подход», рекорды тостом, завершение со сводкой и обновлением шаблона.
    Правки сохраняются с задержкой 400 мс (и сразу при сворачивании/уходе), отметки подходов — сразу. */
 import { html, useApp, useData, useState, useEffect, useMemo, useRef, useReducer, navigate, todayYmd, memo, registerFlush } from '../../core.js';
-import { Sheet, Confirm, Field, Toggle } from '../../kit.js';
+import { Sheet, Confirm, Field, Toggle, Page, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
-import { completeSet, uncompleteSet, completeWarmups, propagateEdit, planFromSession, finishSession, finishTiming, findRecords, exerciseEntry, previousSets, fixCursor, workoutSummary } from '../../../domain/workout.js';
+import { completeSet, uncompleteSet, completeWarmups, propagateEdit, planFromSession, finishSession, finishTiming, findRecords, exerciseEntry, previousSets, fixCursor, workoutSummary, workingProgress } from '../../../domain/workout.js';
 import { isCardio } from '../../../domain/exercises.js';
 import { toDisplay, fromDisplay, unitKey } from '../../../domain/units.js';
 import { uid } from '../../../data/ids.js';
@@ -117,8 +117,8 @@ export function TrainSession() {
   }, [curKey]);
 
   if (!s) {
-    return html`<div class="wrap page"><div class="card pad welcome"><h2>${t('train.session.none')}</h2><p class="hint">${t('train.session.noneText')}</p>
-      <button class="primary" onClick=${() => navigate('/train', { replace: true })}>${t('nav.train')}</button></div></div>`;
+    return html`<${Page} title=${t('train.session.none')} back="/train" backLabel=${t('nav.train')}><${Empty} icon="train" text=${t('train.session.noneText')}>
+      <button class="primary" onClick=${() => navigate('/train', { replace: true })}>${t('nav.train')}</button><//><//>`;
   }
 
   const get = () => draft.current;
@@ -288,14 +288,16 @@ export function TrainSession() {
   const total = s.exercises.reduce((n, e) => n + (e.skipped ? 0 : e.sets.length), 0);
   const done = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
   const active = s.exercises.filter((e) => !e.skipped);
-  const working = active.flatMap((e) => e.sets).filter((x) => x.type !== 'warmup');
-  const workDone = working.filter((x) => x.done).length;
+  const work = workingProgress(s);
   const exPos = s.cursor ? active.indexOf(s.exercises[s.cursor.ei]) + 1 : active.length;
   const sum = workoutSummary({ exercises: s.exercises.map((e) => Object.assign({}, e, { sets: e.sets.filter((x) => x.done) })) });
   const rirSet = rir ? s.exercises[rir.ei] && s.exercises[rir.ei].sets[rir.si] : null;
   /* следующий подход для панели отдыха: «70 кг × 12» */
   const nextSet = s.cursor && s.exercises[s.cursor.ei] ? s.exercises[s.cursor.ei].sets[s.cursor.si] : null;
   const nextTxt = nextSet ? (() => { const tg = nextSet.target || {}; const x = { weight: nextSet.weight ?? tg.weight, reps: nextSet.reps ?? tg.reps, timeSec: nextSet.timeSec ?? tg.timeSec, distanceM: nextSet.distanceM ?? tg.distanceM, assist: nextSet.assist ?? tg.assist }; return x.weight != null || x.reps != null || x.timeSec != null ? fmtSet(x, units, { cardio: !!s.exercises[s.cursor.ei].cardio }) : null; })() : null;
+  /* цель в секундах — только у подхода «на время» (планка), не у кардио */
+  const timed = nextSet && !s.exercises[s.cursor.ei].cardio && nextSet.reps == null && !(nextSet.target && nextSet.target.reps != null);
+  const workTarget = timed ? nextSet.timeSec ?? (nextSet.target || {}).timeSec ?? null : null;
   const menuSet = setMenu ? s.exercises[setMenu.ei] && s.exercises[setMenu.ei].sets[setMenu.si] : null;
   const exm = exMenu != null ? s.exercises[exMenu] : null;
   const exmIsBar = exm && loadKind(cat.byId[exm.exerciseId]) === 'barbell';
@@ -312,12 +314,13 @@ export function TrainSession() {
       <button class="ghost" aria-label=${t('train.session.menu')} onClick=${() => setMenuOpen(true)}><${Icon} name="more"/></button>
       <button class="small primary wk-fin" onClick=${askFinish}>${t('train.finish')}</button>
     </div>
-    <div class="wk-titlerow"><h1 class="wk-title">${s.name || t('train.session.untitled')}</h1><span class="wk-count">${t('train.workCount', { done: workDone, total: working.length })}</span></div>
+    <div class="wk-titlerow"><h1 class="wk-title">${s.name || t('train.session.untitled')}</h1><span class="wk-count">${t('train.workCount', work)}</span></div>
     <div class="wk-segs" role="progressbar" aria-label=${t('train.session.progress', { done, total })} aria-valuemin="0" aria-valuemax=${total} aria-valuenow=${done}>${active.map((e) => {
-      const n = e.sets.length, d = e.sets.filter((x) => x.done).length;
+      const work = e.sets.filter((x) => x.type !== 'warmup'), list = work.length ? work : e.sets;
+      const n = list.length, d = list.filter((x) => x.done).length;
       return html`<i class=${n && d === n ? 'done' : ''} style=${'flex-grow:' + Math.max(1, n) + ';--p:' + (n ? Math.round(d / n * 100) : 0) + '%'}></i>`;
     })}</div>
-    <div class="hint wk-sub">${[gym && gym.name, s.date !== todayYmd() && fmtDate(s.date, 'long'), sum.volumeKg && t('train.session.volume', { v: fmtNum(Math.round(toDisplay('weight', sum.volumeKg, units))), u: weightUnit(units) })].filter(Boolean).join(' · ')}</div>
+    <div class="hint wk-sub">${[gym && gym.name, s.date !== todayYmd() && fmtDate(s.date, 'long'), active.some((e) => !e.cardio) && t('train.session.volume', { v: fmtNum(Math.round(toDisplay('weight', sum.volumeKg, units))), u: weightUnit(units) })].filter(Boolean).join(' · ')}</div>
 
     ${s.exercises.map((e, ei) => html`<${ExerciseCard} key=${e.id} e=${e} ei=${ei} cur=${s.cursor && s.cursor.ei === ei ? s.cursor.si : -1} total=${s.exercises.length}
       pos=${s.cursor && s.cursor.ei === ei ? t('train.now.pos', { n: exPos || 1, m: active.length }) : null}
@@ -333,7 +336,7 @@ export function TrainSession() {
     ${s.exercises.some((e) => !e.cardio) ? html`<${StrengthKcalCard} log=${s} elapsedSec=${timingOf(s).durationSec} onStats=${(stats) => upd((c) => Object.assign({}, c, { stats }))}/>` : null}
     <div class="wk-bottom-space"></div>
 
-    <${RestBar} rest=${s.rest} work=${s.workStart} canStart=${!!s.cursor} next=${nextTxt} sound=${profile.sound} vibration=${profile.vibration} onChange=${(r) => upd((c) => Object.assign({}, c, { rest: r }))}
+    <${RestBar} rest=${s.rest} work=${s.workStart} workTarget=${workTarget} canStart=${!!s.cursor} next=${nextTxt} sound=${profile.sound} vibration=${profile.vibration} onChange=${(r) => upd((c) => Object.assign({}, c, { rest: r }))}
       onStart=${() => { unlockAudio(); upd((c) => Object.assign({}, c, { rest: null, workStart: new Date().toISOString() })); }}/>
     <${KeyBar}/>
 

@@ -1,6 +1,6 @@
 /* История тела: взвешивания и замеры по дням, правка и удаление. */
 import { html, useApp, useData, useState } from '../../core.js';
-import { Page } from '../../kit.js';
+import { Page, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
 import { toDisplay, unitKey } from '../../../domain/units.js';
@@ -35,7 +35,7 @@ export function BodyHistory() {
   return html`<${Page} title=${t('body.history')} back="/body" backLabel=${t('body.title')}>
     ${months.length ? months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')}</div>
       <div class="list">${g.days.map((d) => html`${days[d].scale.sort((a, b) => (b.time || '').localeCompare(a.time || '')).map((s) => weighRow(d, s))}${days[d].body ? measureRow(d, days[d].body) : null}`)}</div>`)
-      : html`<div class="card pad empty">${t('body.noWeight')}</div>`}
+      : html`<${Empty} icon="scale" text=${t('body.noWeight')}><button class="primary" onClick=${() => setSheet({ kind: 'weigh' })}>${t('body.weighIn')}</button><//>`}
     ${dates.length > limit ? html`<button style="width:100%" onClick=${() => setLimit(limit + 40)}>${t('body.more')}</button>` : null}
     <${WeighSheet} open=${sheet && sheet.kind === 'weigh'} entry=${sheet && sheet.entry} onClose=${() => setSheet(null)}/>
     <${MeasureSheet} open=${sheet && sheet.kind === 'measure'} date=${sheet && sheet.date} onClose=${() => setSheet(null)}/>

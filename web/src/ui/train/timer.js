@@ -66,8 +66,8 @@ export function useWakeLock(on) {
 
 /* Плавающая панель отдыха (стекло): кольцо отдыха, остаток крупно, что дальше, +15 / −15 с, «Пропустить» и «Начать подход»;
    по окончании — звук и вибрация. work — время нажатия «Начать подход»: тогда вместо отдыха идёт таймер подхода;
-   canStart/onStart — кнопка «Начать подход»; next — подпись следующего подхода («70 кг × 12»). */
-export function RestBar({ rest, work = null, canStart = false, next = null, sound, vibration, onChange, onStart = null }) {
+   workTarget — сколько секунд держать (подход на время); canStart/onStart — кнопка «Начать подход»; next — подпись следующего подхода («70 кг × 12»). */
+export function RestBar({ rest, work = null, workTarget = null, canStart = false, next = null, sound, vibration, onChange, onStart = null }) {
   const now = useNow(!!rest || !!work, 500);
   const fired = useRef(null);
   const elapsed = rest ? (now - Date.parse(rest.startedAt)) / 1000 : 0;
@@ -78,33 +78,36 @@ export function RestBar({ rest, work = null, canStart = false, next = null, soun
     fired.current = rest.startedAt;
     if (elapsed - rest.targetSec < 5) { if (sound) beep(); if (vibration) vibrate(); } /* не пищим, если отдых кончился, пока приложение было свёрнуто */
   }, [over, rest && rest.startedAt]);
-  const startBtn = onStart ? html`<button class="primary wr-go" onClick=${onStart}>${t('train.rest.start')}</button>` : null;
+  const startBtn = onStart ? html`<button class="primary wr-go" aria-label=${t('train.rest.start')} onClick=${onStart}>${rest ? t('train.start') : t('train.rest.start')}</button>` : null;
+  /* подход на время: сигнал, когда вышла цель (планка 45 с) */
+  const w = !rest && work ? Math.max(0, (now - Date.parse(work)) / 1000) : 0;
+  const hit = workTarget > 0 && w >= workTarget;
+  useEffect(() => {
+    if (!hit || fired.current === work) return;
+    fired.current = work;
+    if (w - workTarget < 5) { if (sound) beep(); if (vibration) vibrate(); }
+  }, [hit, work]);
   if (!rest && work) {
-    const w = Math.max(0, (now - Date.parse(work)) / 1000);
     return html`<div class="wk-rest work" role="timer"><div class="wr-top">
-      <div class="wk-rest-t"><small>${t('train.rest.work')} · ${t('train.rest.workHint')}</small><b>${fmtClock(w)}</b></div>
+      <div class="wk-rest-t"><small>${t('train.rest.work')} · ${t('train.rest.workHint')}</small><b class=${hit ? 'hit' : ''}>${fmtClock(w)}${workTarget > 0 ? html`<em> / ${fmtClock(workTarget)}</em>` : null}</b></div>
     </div></div>`;
   }
   if (!rest) {
     if (!canStart || !startBtn) return null;
-    return html`<div class="wk-rest ready"><div class="wr-top">
+    return html`<div class="wk-rest"><div class="wr-top">
       <div class="wk-rest-t"><small>${t('train.rest.ready')}</small>${next ? html`<b class="wr-sm">${next}</b>` : null}</div>${startBtn}
     </div></div>`;
   }
   const share = Math.max(0, Math.min(1, elapsed / Math.max(1, rest.targetSec)));
   const adj = (d) => onChange(Object.assign({}, rest, { targetSec: Math.max(5, Math.round(rest.targetSec + d)) }));
-  return html`<div class=${'wk-rest' + (over ? ' over' : '')} role="timer" aria-live="polite">
-    <div class="wr-top">
-      <span class="wr-ring"><${Ring} share=${share} size=${64} width=${6}><${Icon} name="timer"/><//></span>
-      <div class="wk-rest-t"><small>${over ? t('train.rest.over') : t('train.rest.title')}</small><b>${over ? '+' + fmtClock(-left) : fmtClock(left)}</b>${next ? html`<small class="wr-next">${t('train.rest.next', { s: next })}</small>` : null}</div>
-      <div class="wr-adj">
-        <button class="small" onClick=${() => adj(15)} aria-label=${t('train.rest.plus')}>${t('train.rest.plusShort')}</button>
-        <button class="small" onClick=${() => adj(-15)} aria-label=${t('train.rest.minus')}>${t('train.rest.minusShort')}</button>
-      </div>
+  /* одна строка: кольцо пропускает отдых, рядом время и следующий подход, ±15 с, «Начать» */
+  return html`<div class=${'wk-rest' + (over ? ' over' : '')} role="timer">
+    <button class="wr-ring" aria-label=${over ? t('train.rest.over') : t('train.rest.skip')} onClick=${() => onChange(null)}><${Ring} share=${share} size=${48} width=${4}><${Icon} name=${over ? 'check' : 'skip'}/><//></button>
+    <div class="wk-rest-t"><b>${over ? '+' + fmtClock(-left) : fmtClock(left)}</b><small>${next || (over ? t('train.rest.over') : t('train.rest.title'))}</small></div>
+    <div class="wr-adj">
+      <button class="small" onClick=${() => adj(-15)} aria-label=${t('train.rest.minus')}>−15</button>
+      <button class="small" onClick=${() => adj(15)} aria-label=${t('train.rest.plus')}>+15</button>
     </div>
-    <div class="wr-acts">
-      <button class="wr-skip" onClick=${() => onChange(null)}>${over ? t('common.done') : t('train.rest.skip')}</button>
-      ${startBtn}
-    </div>
+    ${startBtn}
   </div>`;
 }

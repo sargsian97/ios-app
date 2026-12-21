@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildSession, completeSet, uncompleteSet, completeWarmups, propagateEdit, finishSession, finishTiming, findRecords,
-  fixCursor, isEmptySet, suggestPlan, groupPlans, targetFor, retargetEntry
+  fixCursor, isEmptySet, suggestPlan, groupPlans, targetFor, retargetEntry, workingProgress
 } from '../web/src/domain/workout.js';
 import { addWarmups, replaceExerciseIn } from '../web/src/domain/gym.js';
 import { WorkoutSession, Workout, WorkoutPlan } from '../web/src/data/models/workout.js';
@@ -164,4 +164,22 @@ test('начало периода для средних: не раньше пе�
   assert.equal(periodStart([{ date: '2026-12-20' }], o), '2026-12-15');
   assert.equal(periodStart([{ date: '2025-01-01' }], o), '2026-09-23');
   assert.equal(periodStart([{ date: '2026-12-21' }], { from: '2026-12-15', to: '2026-12-21' }), '2026-12-15');
+});
+
+test('курсор: после рабочего подхода к пропущенной разминке не возвращаем', () => {
+  let s = session(plan(item('press'), item('db')));
+  s = Object.assign({}, s, { exercises: s.exercises.map((e, i) => (i ? e : warm(e, 2))) });
+  s = tick(s, 0, 2, 60); /* сразу первый рабочий, разминка не отмечена */
+  assert.deepEqual(s.cursor, { ei: 0, si: 3 });
+  s = tick(tick(s, 0, 3, 200), 0, 4, 400);
+  assert.deepEqual(s.cursor, { ei: 1, si: 0 }); /* упражнение закончено, хотя разминка осталась пустой */
+});
+
+test('рабочий прогресс: разминка и пропущенные упражнения не считаются', () => {
+  let s = session(plan(item('press'), item('db')));
+  s = Object.assign({}, s, { exercises: s.exercises.map((e, i) => (i ? Object.assign({}, e, { skipped: true }) : warm(e, 2))) });
+  assert.deepEqual(workingProgress(s), { done: 0, total: 3 });
+  s = tick(tick(s, 0, 0, 30), 0, 2, 90);
+  assert.deepEqual(workingProgress(s), { done: 1, total: 3 });
+  assert.deepEqual(workingProgress({ exercises: [] }), { done: 0, total: 0 });
 });

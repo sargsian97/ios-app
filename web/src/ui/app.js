@@ -2,6 +2,7 @@
 import { html, render, useApp, useData, useRoute, navigate, useEffect, useLayoutEffect, useState, AppCtx, takeScroll, todayYmd, useToday } from './core.js';
 import { Icon } from './icons.js';
 import { ToastHost } from './toast.js';
+import { Page, Empty } from './kit.js';
 import { CrashGuard } from './crash.js';
 import { useNow } from './train/timer.js';
 import { fmtClock } from './train/catalog.js';
@@ -122,12 +123,12 @@ function TabBar({ path }) {
 }
 
 /* Идёт тренировка, а открыт другой экран: полоска над вкладками с временем и «Продолжить» */
-function LiveBar() {
+function LiveBar({ path }) {
   const { repos } = useApp();
   useData(['workoutSessions']);
   const s = repos.workoutSession.get('current');
   const now = useNow(!!s, 1000);
-  if (!s) return null;
+  if (!s || path === '/' || path === '/train') return null; /* там уже стоит карточка идущей тренировки */
   return html`<button class="wk-live" onClick=${() => navigate('/train/session')}>
     <${Icon} name="timer"/><span class="grow">${t('train.live')} · ${fmtClock((now - Date.parse(s.startedAt)) / 1000)}</span><b>${t('train.continue')}</b>
   </button>`;
@@ -195,12 +196,12 @@ export function App() {
   const Screen = screenFor(path);
   let body;
   if (Screen) body = html`<${CrashGuard} resetKey=${path}><${Screen} route=${route}/><//>`;
-  else body = html`<div class="wrap"><div class="card pad"><h2>${t('common.notFound')}</h2><button class="primary" onClick=${() => navigate('/', { replace: true })}>${t('nav.dashboard')}</button></div></div>`;
+  else body = html`<${Page} title=${t('common.notFound')} back="/" backLabel=${t('nav.dashboard')}><${Empty} icon="info" text=${t('common.notFoundText')}><button class="primary" onClick=${() => navigate('/', { replace: true })}>${t('nav.dashboard')}</button><//><//>`;
 
   return html`<${Theme}/>
     <${UpdateBanner}/>
     ${body}
-    ${fullScreen ? null : html`<${LiveBar}/><${TabBar} path=${path}/>`}
+    ${fullScreen ? null : html`<${LiveBar} path=${path}/><${TabBar} path=${path}/>`}
     <${TdeeSnapshot}/>
     <${ToastHost}/>`;
 }

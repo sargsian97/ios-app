@@ -1,7 +1,7 @@
 /* Фото прогресса: спереди, сбоку, сзади; галерея по датам; сравнение «до / после».
    Снимки лежат в хранилище файлов на телефоне (в резервную копию не попадают). */
 import { html, useApp, useData, useState, useEffect, useRef, todayYmd } from '../../core.js';
-import { Page, Sheet, Segmented, Confirm, Field } from '../../kit.js';
+import { Page, Sheet, Segmented, Confirm, Field, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
 import { uid } from '../../../data/ids.js';
@@ -55,7 +55,7 @@ export function Photos() {
     setCompare((c) => (c.find((x) => x.id === p.id) ? c.filter((x) => x.id !== p.id) : c.concat([p]).slice(-2)));
   };
   return html`<${Page} title=${t('body.photos')} back="/body" backLabel=${t('body.title')}
-      right=${html`<button class="small" onClick=${() => setAdd(true)}>${t('body.photos.add')}</button>`}>
+      right=${all.length ? html`<button class="small" onClick=${() => setAdd(true)}>${t('body.photos.add')}</button>` : null}>
     <${Segmented} value=${pose} onChange=${setPose} options=${[['all', t('body.pose.all')], ['front', t('body.pose.front')], ['side', t('body.pose.side')], ['back', t('body.pose.back')]]}/>
     ${all.length ? html`<div class="row" style="justify-content:space-between;margin:12px 4px">
       <span class="hint" style="margin:0">${comparing ? t('body.photos.pickTwo', { n: compare.length }) : t('body.photos.count', { count: all.length })}</span>
@@ -66,7 +66,7 @@ export function Photos() {
     </div>` : null}
     ${Object.keys(byDate).length ? Object.keys(byDate).map((d) => html`<div class="ltitle">${fmtDate(d, 'full')}</div>
       <div class="pgrid">${byDate[d].map((p) => html`<div class=${'pcell' + (compare.find((x) => x.id === p.id) ? ' sel' : '')}><${BlobImg} id=${p.blobId} alt=${poseLabel(p.pose)} onClick=${() => pick(p)}/><span>${poseLabel(p.pose)}</span></div>`)}</div>`)
-      : html`<div class="card pad empty">${t('body.photos.empty')}</div>`}
+      : html`<${Empty} icon="camera" text=${t('body.photos.empty')}><button class="primary" onClick=${() => setAdd(true)}>${t('body.photos.first')}</button><//>`}
     <${AddPhoto} open=${add} onClose=${() => setAdd(false)}/>
     <${ViewPhoto} photo=${view} onClose=${() => setView(null)} onDelete=${async (p) => { setView(null); await repos.progressPhoto.remove(p.id); await blobs.remove(p.blobId); }}/>
   <//>`;

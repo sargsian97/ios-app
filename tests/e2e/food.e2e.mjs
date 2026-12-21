@@ -113,7 +113,7 @@ await wait(200);
 const pc = await p.locator('.pcard').innerText();
 check('карточка: 50 г овсянки = 178 ккал', /178/.test(pc), pc.replace(/\s+/g, ' '));
 await shot('04-product', false);
-await p.locator('.sheet button.primary', { hasText: 'Записать в Ужин' }).click();
+await p.locator('.sheet button.primary', { hasText: 'Записать в ужин' }).click();
 await wait(700);
 check('вернулись в дневник с записью в ужине', /Ужин[\s\S]*Овсянка/.test(await p.locator('.wrap').innerText()));
 const dinner = (await idbList('foodEntries')).find((e) => e.date === '2026-10-14' && e.time === '19:00');

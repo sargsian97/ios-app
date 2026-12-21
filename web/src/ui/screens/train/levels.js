@@ -49,7 +49,7 @@ export function Levels() {
         <small>${contribOf(open).slice(0, 3).map((c) => exName(c.exerciseId) + ' ' + fmtNum(c.sets, 1)).join(' · ') || t('lv.none')}</small>` : html`<small>${t('lv.tapHint')}</small>`}</div>
     </section>
     ${logs.length && zeros.length ? html`<div class="lvzero"><span class="lz-i"><${Icon} name="info"/></span><span class="lz-t"><b>${t(PERIODS.find((p) => p[0] === period)[3])}</b><span>${zeros.join(', ')}</span></span></div>` : null}
-    <div class="ltitle">${t('lv.perWeek')}</div>
+    ${logs.length ? html`<div class="ltitle">${t('lv.perWeek')}</div>
     <div class="list lvlist">${rows.map(({ m, sets }) => {
       const lv = levels[m];
       const isOpen = open === m;
@@ -61,6 +61,6 @@ export function Levels() {
         <span class="lv"><b>${fmtNum(sets, 1)}</b></span>
       </button>`;
     })}</div>
-    <p class="lfoot">${t('lv.foot')}</p>
+    <p class="lfoot">${t('lv.foot')}</p>` : html`<p class="lfoot">${t('lv.emptyFoot')}</p>`}
   <//>`;
 }

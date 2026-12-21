@@ -26,6 +26,11 @@ export function Card({ title, children, cls }) {
   </div>`;
 }
 
+/* Пустой экран: значок, строка о том, что здесь будет, и одно действие (children) */
+export function Empty({ icon, text, children }) {
+  return html`<div class="card pad emptyc"><span class="em-i"><${Icon} name=${icon} size=${28}/></span><p>${text}</p>${children}</div>`;
+}
+
 /* Список строк в стиле настроек iOS */
 export function List({ title, children, foot }) {
   return html`${title ? html`<div class="ltitle">${title}</div>` : null}

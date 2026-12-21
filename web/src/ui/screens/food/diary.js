@@ -2,7 +2,7 @@
    быстрые действия, приёмы пищи (или таймлайн по часам),
    «как в прошлый раз» для пустого приёма, свайп-удаление с «Отменить», выделение записей (копировать,
    перенести, удалить), шторка «Разбор дня» (цель, БЖУ, расход, неделя, отметки, заметка). */
-import { html, useApp, useData, useState, useEffect, navigate, todayYmd, keyboardSoon } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, navigate, todayYmd, keyboardSoon, goBack, canGoBack, prevTitle } from '../../core.js';
 import { Page, Sheet, Field, Stepper } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtSigned } from '../../../i18n/index.js';
@@ -28,6 +28,8 @@ export function FoodDiary({ route }) {
   /* сегодняшний день — без даты в адресе: иначе завтра приложение откроется на вчера */
   const setDate = (d) => navigate(dayPath(d), { replace: true });
   const addPath = (m, tm) => '/food/add?m=' + m + (today ? '' : '&d=' + date) + (tm ? '&t=' + tm : '');
+  /* день открыли из «Истории» — нужен путь обратно: у вкладки своей кнопки «назад» нет */
+  const [fromHistory] = useState(() => !!route.query.d && canGoBack() && prevTitle() === t('more.history'));
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState(new Set());
   const [edit, setEdit] = useState(null);
@@ -95,6 +97,7 @@ export function FoodDiary({ route }) {
         ${selecting ? html`<button class="small" onClick=${() => { setSelecting(false); setSel(new Set()); }}>${t('common.done')}</button>` : null}
         <button class="ghost" aria-label=${t('food.menu')} onClick=${() => setMenu(true)}><${Icon} name="more"/></button>
       </div>`}>
+    ${fromHistory ? html`<div class="navbar"><button class="back" onClick=${() => goBack('/more/history?d=' + date)}><${Icon} name="left"/>${t('more.history')}</button></div>` : null}
     <div class="fhead">
       <${DateNav} date=${date} onChange=${setDate}/>
     </div>

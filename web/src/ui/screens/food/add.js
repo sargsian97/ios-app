@@ -379,7 +379,7 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
   }, [item]);
   if (!item) return null;
   const mealLabel = meal ? t(MEAL_KEY[meal]).toLowerCase() : '';
-  const logLabel = pickOnly ? t('food.pick') : meal ? t('food.logTo', { m: mealLabel }) : t('food.logNow');
+  const logLabel = pickOnly ? t('food.pick') : meal ? t('food.logTo', { m: mealLabel.toLowerCase() }) : t('food.logNow');
 
   if (item.kind === 'quick') {
     const e = item.entry;

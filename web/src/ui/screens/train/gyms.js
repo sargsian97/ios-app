@@ -1,7 +1,7 @@
 /* Залы: несколько профилей с иконками, шаблоны, инвентарь по категориям, блины (цвета, бамперные, кг и фунты),
    грифы, гантельный ряд, весовые стеки с микродовесками, зал по умолчанию, копия. */
 import { html, useApp, useData, useState, useEffect, navigate, goBack } from '../../core.js';
-import { Page, Card, Confirm, Field, Sheet, Segmented, Toggle, Soon } from '../../kit.js';
+import { Page, Card, Confirm, Field, Sheet, Segmented, Toggle, Soon, Empty } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
 import { gymFromTemplate, EQUIPMENT_CATEGORIES, plateColor, defaultGym } from '../../../domain/gym.js';
@@ -27,14 +27,12 @@ export function GymList() {
   }
   return html`<${Page} title=${t('gym.title')} back="/train/settings" backLabel=${t('train.settings')}
       right=${html`<button class="small icn" aria-label=${t('gym.new')} onClick=${() => setPick(true)}><${Icon} name="plus"/></button>`}>
-    <div class="list">
+    ${gyms.length ? html`<div class="list">
       ${gyms.map((g) => html`<button class="lrow" type="button" onClick=${() => navigate('/train/gym/' + encodeURIComponent(g.id))}>
         <span class="lico" style="--cc:var(--k-str)"><${Icon} name=${g.icon || 'gym'}/></span>
         <span class="ltext"><span class="ll">${g.name}</span><span class="ls">${tplLabel(g.template)} · ${t('gym.eqCount', { count: (g.equipment || []).length })}</span></span>
         ${def && def.id === g.id ? html`<span class="lbadge">${t('gym.default')}</span>` : null}</button>`)}
-      ${!gyms.length ? html`<div class="empty">${t('gym.none')}</div>` : null}
-    </div>
-    ${!gyms.length ? html`<button class="primary wk-add" onClick=${() => setPick(true)}><${Icon} name="plus"/>${t('gym.new')}</button>` : null}
+    </div>` : html`<${Empty} icon="gym" text=${t('gym.none')}><button class="primary" onClick=${() => setPick(true)}>${t('gym.new')}</button><//>`}
     <p class="lfoot">${t('gym.foot')}</p>
     <${Sheet} open=${pick} onClose=${() => setPick(false)} title=${t('gym.pickTpl')}>
       <div class="list">${TEMPLATES.map((k) => html`<button class="lrow" type="button" onClick=${() => create(k)}>

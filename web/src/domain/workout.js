@@ -198,13 +198,25 @@ export function restFor({ exercise, entry, config, profile, set, kind = 'set' })
 }
 
 const undone = (e, si) => !e.skipped && e.sets[si] && !e.sets[si].done;
-const firstUndone = (e) => (e.skipped ? -1 : e.sets.findIndex((s) => !s.done));
+/* Рабочий подход уже сделан — к пропущенной разминке не возвращаем */
+const pastWarmup = (e) => e.sets.some((s) => s.done && s.type !== 'warmup');
+const firstUndone = (e) => {
+  if (e.skipped) return -1;
+  const past = pastWarmup(e);
+  return e.sets.findIndex((s) => !s.done && !(past && s.type === 'warmup'));
+};
 
 /* Группа суперсета/круга: индексы упражнений с той же меткой, по порядку */
 export function groupMembers(exercises, ei) {
   const g = exercises[ei] && exercises[ei].group;
   if (!g) return [ei];
   return exercises.map((e, i) => (e.group === g ? i : -1)).filter((i) => i >= 0);
+}
+
+/* Сколько рабочих подходов сделано из всех: разминка и пропущенные упражнения не считаются */
+export function workingProgress(session) {
+  const sets = (session.exercises || []).filter((e) => !e.skipped).flatMap((e) => e.sets).filter((s) => s.type !== 'warmup');
+  return { done: sets.filter((s) => s.done).length, total: sets.length };
 }
 
 /* Номер рабочего подхода (с нуля) — номер круга в суперсете: разминочные не считаются */
@@ -217,7 +229,7 @@ function startAt(exercises, ei) {
   if (members.length < 2) { const si = firstUndone(exercises[ei]); return si >= 0 ? { ei, si } : null; }
   const k = members.indexOf(ei);
   for (const m of members.slice(k).concat(members.slice(0, k))) {
-    const si = exercises[m].skipped ? -1 : exercises[m].sets.findIndex((s) => !s.done && s.type === 'warmup');
+    const si = exercises[m].skipped || pastWarmup(exercises[m]) ? -1 : exercises[m].sets.findIndex((s) => !s.done && s.type === 'warmup');
     if (si >= 0) return { ei: m, si };
   }
   return nextRound(exercises, members);

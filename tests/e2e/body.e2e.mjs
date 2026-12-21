@@ -120,7 +120,7 @@ await shot('04-after');
 
 /* фото */
 await go('#/body/photos');
-await p.getByRole('button', { name: '+ Фото' }).click(); await wait(400);
+await p.getByRole('button', { name: 'Добавить фото' }).click(); await wait(400);
 const png = new URL('../../web/icons/icon-192.png', import.meta.url).pathname;
 const fc2 = p.waitForEvent('filechooser');
 await p.locator('.sheet button', { hasText: 'Галерея' }).click();

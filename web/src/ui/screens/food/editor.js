@@ -17,11 +17,14 @@ function blank(query) {
   return { name: '', brand: '', barcode: query.barcode || '', format: 'per100g', servingG: '', n: {}, servings: [], density: '' };
 }
 
+/* число в поле ввода — с запятой */
+const field = (v) => (v == null ? '' : String(v).replace('.', ','));
+
 function fromDoc(doc) {
   const n = {};
-  Object.keys(doc.nutrients || {}).forEach((k) => { n[k] = String(doc.nutrients[k]); });
+  Object.keys(doc.nutrients || {}).forEach((k) => { n[k] = field(doc.nutrients[k]); });
   return { name: doc.name, brand: doc.brand, barcode: doc.barcode, format: { ml: 'per100ml', piece: 'serving' }[baseUnit(doc)] || 'per100g', servingG: '', n,
-    servings: (doc.servings || []).map((s) => ({ id: s.id, label: s.label, amount: s.amount == null ? '' : String(s.amount), unit: s.unit })), density: doc.density == null ? '' : String(doc.density) };
+    servings: (doc.servings || []).map((s) => ({ id: s.id, label: s.label, amount: field(s.amount), unit: s.unit })), density: field(doc.density) };
 }
 
 export function FoodEditor({ route }) {
@@ -70,9 +73,9 @@ export function FoodEditor({ route }) {
     try {
       const r = await aiFill(store, d.name, { today: todayYmd(), now: new Date().toISOString() });
       const n = Object.assign({}, d.n);
-      Object.keys(r.per100).forEach((k) => { n[k] = String(r.per100[k]); });
+      Object.keys(r.per100).forEach((k) => { n[k] = field(r.per100[k]); });
       /* вес штуки ИИ знает — предложить порцию «1 шт», если своей ещё нет */
-      const servings = r.pieceGrams && !d.servings.length ? [{ label: '1 шт', amount: String(r.pieceGrams), unit: 'g' }] : d.servings;
+      const servings = r.pieceGrams && !d.servings.length ? [{ label: '1 шт', amount: field(r.pieceGrams), unit: 'g' }] : d.servings;
       setD(Object.assign({}, d, { n, servings, format: d.format === 'serving' ? 'per100g' : d.format }));
       setAi({ busy: false, msg: t('food.editor.aiDone') + (r.note ? ' (' + r.note + ')' : '') });
     } catch (e) { setAi({ busy: false, msg: t(aiErrorKey(e), { period: e && e.period ? periodLabel(e.period) : '', limit: e && e.limit }) }); }
@@ -86,7 +89,7 @@ export function FoodEditor({ route }) {
       const it = r.items.find((x) => x.src === 'label') || r.items[0];
       if (!it) { setAi({ busy: false, msg: t('food.photo.none') }); return; }
       const n = Object.assign({}, d.n);
-      Object.keys(it.per100).forEach((k) => { n[k] = String(it.per100[k]); });
+      Object.keys(it.per100).forEach((k) => { n[k] = field(it.per100[k]); });
       setD(Object.assign({}, d, { n, name: d.name || it.name, format: d.format === 'serving' ? 'per100g' : d.format }));
       setAi({ busy: false, msg: t('food.editor.aiDone') });
     } catch (e) { setAi({ busy: false, msg: t(aiErrorKey(e), { period: e && e.period ? periodLabel(e.period) : '', limit: e && e.limit }) }); }

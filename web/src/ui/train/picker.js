@@ -60,7 +60,7 @@ export function ExercisePicker({ open, onClose, onPick, title, similarTo = null,
   const q = s.q.trim();
   const fits = gym && onlyGym ? (e) => availableInGym(e, gym) : null;
   const results = fits ? s.results.filter(fits) : s.results;
-  const similar = similarTo && !q ? similarExercises(similarTo, s.cat.list, { available: fits, limit: 12 }) : [];
+  const similar = similarTo && !q ? similarExercises(similarTo, s.cat.list, { available: fits, limit: 12, usage: usageCounts(repos.workout.list()) }) : [];
   const exact = q && results.some((e) => e.name.toLowerCase() === q.toLowerCase());
   return html`<${Sheet} open=${open} onClose=${onClose} title=${title || t('train.pick.title')}>
     <div class="wk-picker">
