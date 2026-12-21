@@ -38,6 +38,7 @@ const SHELL = [
   'src/domain/units.js',
   'src/domain/workout.js',
   'src/i18n/index.js',
+  'src/i18n/ru-data.js',
   'src/i18n/ru-gym.js',
   'src/i18n/ru-train.js',
   'src/i18n/ru.js',

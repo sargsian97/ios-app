@@ -100,6 +100,8 @@ export function schemaVersion(store) {
 
 export async function migrate(store, { now = new Date().toISOString(), migrations = MIGRATIONS } = {}) {
   const from = schemaVersion(store);
+  /* чтение базы не подтверждено: «нет документа» может быть неправдой, поэтому ничего не пишем */
+  if (store.unconfirmed && store.unconfirmed()) return { from, to: from, applied: [] };
   const applied = [];
   let version = from;
   for (const m of migrations.slice().sort((a, b) => a.version - b.version)) {

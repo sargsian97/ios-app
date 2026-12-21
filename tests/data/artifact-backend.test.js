@@ -13,6 +13,7 @@ function dbError(code, message) { const e = new Error(message || code); e.code =
 
 /* Поддельная база: документы хранятся строками JSON, как на сервере.
    opts.failOnce: { 'set:col/id': 'unavailable' } — первая такая операция падает с кодом.
+   opts.cached: (col, n) => true — n-е чтение коллекции (или документа) отдаётся из кэша; cachedEmpty — тогда пустым.
    opts.noNameFilter: where('__name__') не поддерживается. */
 function fakeDb(opts = {}) {
   const cols = new Map();
@@ -20,6 +21,8 @@ function fakeDb(opts = {}) {
   const failOnce = Object.assign({}, opts.failOnce || {});
   const log = { overlaps: [], writes: 0, maxActive: 0, gets: 0 };
   let activeAll = 0;
+  const reads = {};
+  function fromCache(col) { const n = reads[col] = (reads[col] || 0) + 1; return !!(opts.cached && opts.cached(col, n)); }
   function checkSeg(s) {
     if (typeof s !== 'string' || !SEG.test(s) || s === '.' || s === '..' || new TextEncoder().encode(s).length > 200) throw new TypeError('bad segment: ' + s);
   }
@@ -41,8 +44,9 @@ function fakeDb(opts = {}) {
       id, path,
       async get() {
         await tick();
-        const m = cols.get(col), raw = m && m.get(id);
-        return { id, exists: raw != null, data: () => (raw == null ? undefined : Object.freeze(JSON.parse(raw))) };
+        const cached = fromCache(col);
+        const m = cols.get(col), raw = cached && opts.cachedEmpty ? undefined : m && m.get(id);
+        return { id, exists: raw != null, data: () => (raw == null ? undefined : Object.freeze(JSON.parse(raw))), metadata: { fromCache: cached } };
       },
       set(data) {
         return write(function set() {
@@ -65,7 +69,8 @@ function fakeDb(opts = {}) {
         log.gets++;
         await tick();
         maybeFail('get:' + col);
-        const m = cols.get(col) || new Map();
+        const cached = fromCache(col);
+        const m = (cached && opts.cachedEmpty ? null : cols.get(col)) || new Map();
         let rows = [...m.keys()].sort().map((id) => ({ id, d: JSON.parse(m.get(id)) }));
         for (const [f, op, v] of filters) {
           if (op !== '>') throw dbError('invalid_argument', 'filter');
@@ -76,7 +81,7 @@ function fakeDb(opts = {}) {
         if (order) rows.sort((a, b) => (a.d[order] == null) - (b.d[order] == null) || (a.d[order] < b.d[order] ? -1 : a.d[order] > b.d[order] ? 1 : 0));
         rows = rows.slice(0, lim || opts.defaultPage || rows.length);
         const docs = rows.map((r) => ({ id: r.id, exists: true, data: () => Object.freeze(JSON.parse(m.get(r.id))) }));
-        return { docs, size: docs.length, empty: !docs.length };
+        return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: cached } };
       }
     };
   }
@@ -297,4 +302,45 @@ test('artifact: миграции на данных журнала не меня�
   assert.deepEqual(s2.exportAll().data, s.exportAll().data);
   const r2 = await migrate(s2);
   assert.deepEqual(r2.applied, [], 'миграции не запускаются второй раз');
+});
+
+/* ---------- неподтверждённое чтение (metadata.fromCache) ---------- */
+
+test('artifact: пустой ответ из кэша — не «данных нет»: повторяем и читаем настоящее', async () => {
+  const db = fakeDb({ cached: (col, n) => n <= 2, cachedEmpty: true });
+  db.seed({ profile: { me: { heightCm: 178 } } });
+  const s = await createStore(artifactBackend(db, opts()));
+  assert.equal(s.get('profile', 'me').heightCm, 178);
+  assert.equal(s.unconfirmed(), false);
+});
+
+test('artifact: база так и не подтвердила — честная ошибка, ничего не записано', async () => {
+  for (const cachedEmpty of [true, false]) {
+    const db = fakeDb({ cached: (col) => col !== '_sys', cachedEmpty });
+    db.seed({ profile: { me: { heightCm: 178 } } });
+    await assert.rejects(createStore(artifactBackend(db, opts())), /не подтвердила/);
+    assert.equal(db.log.writes, 0);
+    assert.ok(db.log.gets < 30, 'после первой ошибки новые коллекции не читаем');
+  }
+  const db = fakeDb({ cached: (col) => col === '_sys', cachedEmpty: true });
+  await assert.rejects(createStore(artifactBackend(db, opts())), /не подтвердила/);
+});
+
+test('artifact: новый пустой журнал (ответы подтверждены) запускается как обычно', async () => {
+  const db = fakeDb();
+  const s = await createStore(artifactBackend(db, opts()));
+  assert.ok((await migrate(s)).applied.length > 0);
+  assert.ok(db.cols.get('profile').has('me'));
+});
+
+test('artifact: большую неподтверждённую коллекцию читаем, но миграции ничего не пишут', async () => {
+  const db = fakeDb({ cached: (col) => col === 'foodEntries' });
+  const many = {};
+  for (let i = 0; i < 1000; i++) { const id = 'e' + String(i).padStart(5, '0'); many[id] = { __k: id }; }
+  db.seed({ foodEntries: many });
+  const s = await createStore(artifactBackend(db, opts()));
+  assert.equal(s.ids('foodEntries').length, 1000);
+  assert.equal(s.unconfirmed(), true);
+  assert.deepEqual((await migrate(s)).applied, []);
+  assert.equal(db.log.writes, 0);
 });
