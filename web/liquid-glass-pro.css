@@ -11,10 +11,10 @@
   --num:"SF Pro Rounded",ui-rounded,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   --bg:#F2F2F7; --surface:#FFFFFF; --card-solid:#FFFFFF; --muted:#62626A; --ink2:#48484F; --line:rgba(60,60,67,.15);
   /* раздел: k-* — цвет значков и графиков, acc-* — текст и ссылки, *-fill — заливка кнопок под белый текст */
-  --accent:#0066D6; --accent-fill:#0066D6; --ok:#1D7F37; --warn:#D0143C;
+  --accent:#0066D6; --accent-fill:#0066D6; --ok:#19742F; --warn:#C81038;
   --k-food:#F2541B; --k-str:#5856D6; --k-body:#A64BD8; --k-plan:#0A7AFF; --k-steps:#FF9500; --k-burn:#FF9500; --k-cal:#0FA594;
-  --acc-food:#C2410C; --acc-food-fill:#CF440B; --acc-train:#4B48C9; --acc-train-fill:#4F4CD0; --acc-body:#8A33BE; --acc-body-fill:#8E36C2;
-  --t-body:#8A33BE; --t-steps:#8F5500; --t-burn:#9A4A00; --t-str:#4B48C9; --t-food:#C2410C; --t-cardio:#C0143C; --st-warn:#8F4A00; --c-steps:#FF9500;
+  --acc-food:#B23A08; --acc-food-fill:#CF440B; --acc-train:#4B48C9; --acc-train-fill:#4F4CD0; --acc-body:#8A33BE; --acc-body-fill:#8E36C2;
+  --t-body:#8A33BE; --t-steps:#8F5500; --t-burn:#9A4A00; --t-str:#4B48C9; --t-food:#B23A08; --t-cardio:#C0143C; --st-warn:#8F4A00; --c-steps:#FF9500;
   /* поверхности: контент — плотный, без размытия; стекло — только у плавающего */
   --rim:inset 0 0 0 .5px rgba(60,60,67,.1); --drop:0 1px 2px rgba(16,20,40,.04),0 10px 28px -18px rgba(16,20,40,.2);
   --glass-float:rgba(250,250,253,.7); --glass-float-blur:blur(28px) saturate(200%);
@@ -239,7 +239,7 @@ body:has(.sheet) .toast.toast.toast{top:calc(10px + env(safe-area-inset-top,0px)
 .remind{width:100%;height:auto;min-height:60px;display:flex;align-items:center;gap:12px;margin:0 0 var(--gap);padding:10px 14px;border-radius:22px;text-align:left;font-weight:400;color:var(--ink);background:color-mix(in srgb,var(--k-plan) 9%,var(--soft));box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 .5px color-mix(in srgb,var(--k-plan) 24%,transparent)}
 .rm-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .rm-t b{font-size:15px;font-weight:600}
-.rm-t small{font-size:13px;color:var(--muted)}
+.rm-t small{font-size:13px;color:var(--ink2)}
 /* следующая тренировка */
 .tnext{padding:18px;display:flex;flex-direction:column;gap:16px;background:radial-gradient(130% 80% at 100% 0%,color-mix(in srgb,var(--k-str) 17%,transparent),transparent 62%),radial-gradient(90% 60% at 0% 0%,color-mix(in srgb,var(--k-str) 8%,transparent),transparent 70%),var(--surface);box-shadow:var(--rim),var(--drop)}
 .tn-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -655,7 +655,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bm-more .chip{height:40px;padding:0 14px;justify-content:space-between;gap:8px;border-radius:14px;font-size:14px;font-weight:500;color:var(--ink2);background:var(--soft)}
 .bm-more .chip b{font-family:var(--num);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .bm-more .chip.on b{color:#fff}
-.bm-more .chip.on{color:#fff;background:var(--k-body)}
+.bm-more .chip.on{color:#fff;background:var(--acc-body-fill)}
 .bm-foot{text-align:center;font-size:13px;color:var(--muted)}
 .bp-h{gap:14px}
 .bp-i{width:48px;height:48px;border-radius:15px;flex:none;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
