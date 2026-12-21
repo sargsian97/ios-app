@@ -236,7 +236,7 @@ body:has(.sheet) .toast.toast.toast{top:calc(10px + env(safe-area-inset-top,0px)
 .tf-add{flex:none;height:44px;padding:0 16px 0 12px;border-radius:22px;display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;white-space:nowrap;color:var(--t-food);background:color-mix(in srgb,var(--k-food) 12%,transparent);box-shadow:inset 0 1px 0 var(--hi)}
 .tf-add .i{stroke-width:2.4}
 /* одна строка-напоминание: чек-ин недели */
-.remind{width:100%;height:auto;min-height:60px;display:flex;align-items:center;gap:12px;margin:0 0 var(--gap);padding:10px 14px;border-radius:22px;text-align:left;font-weight:400;color:var(--ink);background:color-mix(in srgb,var(--k-plan) 9%,var(--soft));box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 .5px color-mix(in srgb,var(--k-plan) 24%,transparent)}
+.remind{width:100%;height:auto;min-height:60px;display:flex;align-items:center;gap:12px;margin:0 0 var(--gap);padding:10px 14px;border-radius:22px;text-align:left;font-weight:400;color:var(--ink);background:linear-gradient(90deg,color-mix(in srgb,var(--k-plan) 12%,transparent),transparent 70%),var(--surface);box-shadow:var(--rim),var(--drop)}
 .rm-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .rm-t b{font-size:15px;font-weight:600}
 .rm-t small{font-size:13px;color:var(--ink2)}
@@ -613,7 +613,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .whero .wstats b.dn{color:var(--ok)}
 .whero .wstats b.gl{color:var(--t-body)}
 .whero .wstats span{font-size:12px;font-weight:400;text-align:left}
-.whero .banner.forecast{margin:0}
+.whero .banner.forecast{margin:0;text-wrap:balance}
 .whero .linkbtn{padding:0}
 .bchart{padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px}
 .bchart .pills{margin:0;min-height:34px;border-radius:17px}

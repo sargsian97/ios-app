@@ -91,7 +91,7 @@ export function TrainHome({ route }) {
         ${showSeg && !doneToday ? html`<div class="th-seg" role="radiogroup" aria-label=${t('train.choose')}>${segPlans.map((p) => html`<button type="button" role="radio" aria-checked=${shownPlan.id === p.id} class=${'chip' + (shownPlan.id === p.id ? ' on' : '')} onClick=${() => setPickId(p.id)}>${p.name}</button>`)}</div>` : null}
         <${PlanHero} plan=${shownPlan} byId=${cat.byId} logs=${logs} units=${units}
           label=${doneToday ? t('train.another') : !isToday ? t('train.forDay') : isSug && sug.why !== 'today' ? t('train.nextOne') : t('train.today')}
-          why=${isToday && !doneToday && isSug && (sug.why === 'missed' || sug.why === 'next') ? whyLabel(sug.why) + ' · ' + fmtDate(sug.date, 'dm') : null}
+          why=${isToday && !doneToday && isSug && (sug.why === 'missed' || sug.why === 'next') ? (sug.why === 'missed' ? t('dash.now.missedOn', { d: fmtDate(sug.date, 'dm') }) : whyLabel(sug.why) + ' · ' + fmtDate(sug.date, 'dm')) : null}
           prog=${prog && shownPlan.programId === prog.id && pwk && !pwk.finished ? html`<button class="wk-progline" onClick=${() => navigate('/train/programs')}>${prog.name} · ${t('prog.weekOf', { n: pwk.week + 1, total: pwk.weeks })}${pwk.deload ? ' · ' + t('prog.deload') : pwk.mods && pwk.mods.heavy != null ? ' · ' + t(pwk.mods.heavy ? 'prog.heavy' : 'prog.light') : ''}</button>` : null}
           brief=${doneToday}/>
         ${doneToday ? null : html`<${GymLine}/>`}

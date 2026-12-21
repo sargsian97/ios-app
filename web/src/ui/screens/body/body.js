@@ -126,7 +126,7 @@ export function Body({ route }) {
         <div><b>${rate == null ? '—' : (rate > 0 ? '+' : rate < 0 ? '−' : '') + fmtNum(Math.abs(toDisplay('weight', rate, units)), 2)}</b><span>${t('body.perWeek', { u: wu })}</span></div>
         <div><button class="linkish" onClick=${() => navigate('/more/goal')}><b class="gl">${goal && goal.targetWeightKg ? dw(goal.targetWeightKg) : '—'}</b><span>${t('body.goal')}</span></button></div>
       </div>
-      ${stale ? html`<div class="banner forecast">${t('body.stale', { count: diffDays(w.last.date, today) })}</div>` : forecast ? html`<div class="banner forecast">${forecast.reached ? t('body.reached') : forecast.date ? t('body.forecast', { d: fmtDate(forecast.date, 'full') }) : t('body.noForecast')}</div>` : html`<button class="linkbtn" onClick=${() => navigate('/more/goal')}>${t('body.setGoal')}</button>`}
+      ${stale ? html`<div class="banner forecast">${t('body.stale', { count: diffDays(w.last.date, today) })}</div>` : forecast ? html`<div class="banner forecast">${forecast.reached ? t('body.reached') : forecast.date ? t('body.forecast', { d: fmtDate(forecast.date, 'full').replace(/ /g, '\u00a0') }) : t('body.noForecast')}</div>` : html`<button class="linkbtn" onClick=${() => navigate('/more/goal')}>${t('body.setGoal')}</button>`}
     </div>
 
     <div class="card bchart">

@@ -29,11 +29,13 @@ export function Arc({ share = 0, over = false, size = 150, width = 13, label = '
 }
 
 /* Спарклайн: line — точки линии [{ x: 0…1, y }], dots — отдельные точки (взвешивания); последняя точка линии — с ободком */
-export function Spark({ line = [], dots = [], w = 141, h = 34 }) {
+/* minSpan — наименьший размах шкалы: колебание в пару единиц не должно выглядеть обвалом */
+export function Spark({ line = [], dots = [], w = 141, h = 34, minSpan = 0 }) {
   const id = useUid('sp');
   if (line.length < 2) return null;
   const ys = line.concat(dots).map((p) => p.y);
-  const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const low = Math.min(...ys), high = Math.max(...ys), span = Math.max(high - low, minSpan) || 1;
+  const lo = low - (span - (high - low)) / 2;
   const X = (x) => f1(3 + x * (w - 7)), Y = (y) => f1(4 + (1 - (y - lo) / span) * (h - 8));
   const d = line.map((p, i) => (i ? 'L' : 'M') + X(p.x) + ' ' + Y(p.y)).join('');
   const last = line[line.length - 1];

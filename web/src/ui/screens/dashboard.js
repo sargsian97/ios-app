@@ -13,6 +13,7 @@ import { ImportCard, backupDue, lastBackupAt } from './backup.js';
 import { CheckinBanner, checkinState } from './checkin.js';
 import { dayBudget } from '../food/budget.js';
 import { burnFor } from '../food/burn.js';
+import { computeExpenditure } from '../food/expenditure.js';
 import { mealOf } from '../../domain/nutrition.js';
 import { nowTime } from '../food/parts.js';
 import { StepsSheet, stepsWeek } from '../train/steps.js';
@@ -88,6 +89,9 @@ export function Dashboard() {
   /* расход — тот же, что на своём экране и в истории (food/burn.js); разбивка есть только у расчёта по журналу */
   const bu = burnFor(app, today, today), b = bu.journal, burn = bu.kcal;
   const burnSub = b ? t('dash.burn.parts', { b: e(b.base), s: e(b.stepK), w: e(b.train + b.cardioNet) }) : t('dash.burn.data');
+  /* расход по данным: как менялась оценка за две недели */
+  const ex = b ? null : computeExpenditure(app, today);
+  const exLine = ex ? ex.series.slice(-14) : [];
   const parts = b ? [['var(--k-burn)', b.base], ['var(--c-steps)', b.stepK], ['var(--k-str)', b.train + b.cardioNet]] : null;
 
   /* тренировки недели: сделано из запланированных, объём */
@@ -141,7 +145,7 @@ export function Dashboard() {
         sub=${stepsSub} onClick=${() => setStepsDay(today)}
         viz=${sVals.some((v) => v != null) ? html`<span class="dt-steps">${sVals.map((v, i) => html`<i class=${i === shown && v != null ? 'cur' : v ? '' : i === 6 ? 'tod' : 'z'} style=${v ? 'height:' + Math.max(8, Math.round(v / sMax * 100)) + '%' : null}></i>`)}</span>` : null}/>
       <${Tile} icon="flame" color="var(--k-burn)" tc="var(--t-burn)" label=${t('dash.burn')} value=${burn ? e(burn) : '—'} unit=${burn ? energyUnit : null} sub=${burnSub} href="/more/expenditure"
-        viz=${parts ? html`<span class="dt-seg">${parts.map(([c, v]) => html`<i class=${v > 0 ? '' : 'z'} style=${'--c:' + c + ';flex-grow:' + Math.max(0, Math.round(v || 0))}></i>`)}</span>` : null}/>
+        viz=${parts ? html`<span class="dt-seg">${parts.map(([c, v]) => html`<i class=${v > 0 ? '' : 'z'} style=${'--c:' + c + ';flex-grow:' + Math.max(0, Math.round(v || 0))}></i>`)}</span>` : exLine.length > 1 ? html`<${Spark} line=${exLine.map((r, i) => ({ x: i / (exLine.length - 1), y: r.tdee }))} minSpan=${300}/>` : null}/>
       <${Tile} icon="train" color="var(--k-str)" tc="var(--t-str)" label=${t('dash.workouts')} value=${planned ? t('dash.wk.of', { n: week.length, m: planned }) : String(week.length)}
         sub=${t('dash.wk.n', { count: planned || week.length }) + (vol ? ' · ' + fmtNum(toDisplay('weight', vol, units)) + ' ' + wu : '')} href="/train"
         viz=${caps ? html`<span class="dt-caps">${Array.from({ length: caps }, (_, i) => html`<i class=${i < week.length ? 'on' : ''}></i>`)}</span>` : null}/>
