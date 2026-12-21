@@ -8,7 +8,8 @@ import { baseUnit, servingUnit, usableServings } from '../../domain/nutrition.js
 
 export { addDays };
 
-export const MEALS = [['b', 'food.meal.b', '#FFC800'], ['l', 'food.meal.l', '#FF8A00'], ['d', 'food.meal.d', '#C77DFF'], ['s', 'food.meal.s', '#FF375F']];
+/* приём → подпись, цвет в полосе дня (оттенок раздела), значок */
+export const MEALS = [['b', 'food.meal.b', 'var(--meal-b)', 'sunrise'], ['l', 'food.meal.l', 'var(--meal-l)', 'sun'], ['d', 'food.meal.d', 'var(--meal-d)', 'moon'], ['s', 'food.meal.s', 'var(--meal-s)', 'snack']];
 export const MEAL_KEY = { b: 'food.meal.b', l: 'food.meal.l', d: 'food.meal.d', s: 'food.meal.s' };
 
 /* Энергия в единицах пользователя */

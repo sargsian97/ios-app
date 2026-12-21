@@ -99,8 +99,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .wrap{max-width:600px;margin:0 auto;padding:4px 16px 160px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 14px}
 .page .top h1,.top h1{display:flex;align-items:center;min-width:0}
-.tbadge{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;margin-right:12px;color:#fff;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.22)}
-.tbadge .i{width:20px;height:20px;color:#fff}
 .navbar{display:flex;align-items:center;margin:6px 0 -4px}
 .back{background:none;box-shadow:none;color:var(--accent);height:44px;padding:0 8px 0 0;display:inline-flex;align-items:center;gap:2px;font-weight:600;font-size:17px}
 .back .i{width:22px;height:22px;stroke-width:2.2}
@@ -140,8 +138,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .pad{padding:16px}
 .card.pad>h2:first-child,.h2i{margin-bottom:14px}
 .h2i{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;margin:0 0 10px;color:var(--ink)}
-.h2i .i{width:20px;height:20px;padding:5px;box-sizing:content-box;border-radius:9px;color:var(--cc,var(--accent));background:color-mix(in srgb,var(--cc,var(--accent)) 16%,transparent)}
-.h2i span{color:var(--ink)}
 .hci{display:inline-flex;width:28px;height:28px;border-radius:9px;align-items:center;justify-content:center;color:var(--cc,var(--accent));background:color-mix(in srgb,var(--cc,var(--accent)) 16%,transparent);flex:none}
 .hci .i{width:17px;height:17px;stroke-width:2}
 .welcome{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent),0 12px 30px color-mix(in srgb,var(--accent) 16%,transparent);background-image:radial-gradient(120% 100% at 0 0,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%)}
@@ -370,10 +366,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .rrow .ls{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .radd{width:44px;height:44px;padding:0;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;background:none;box-shadow:none;color:var(--k-food)}
 .radd .i{width:28px;height:28px;padding:5px;border-radius:50%;background:color-mix(in srgb,var(--k-food) 13%,transparent);stroke-width:2.6}
-.srcs{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;margin:4px 0 0}
-.srcs button{background:none;box-shadow:none;height:44px;padding:0 9px;color:var(--accent);font-weight:600;font-size:15px}
-.srcs .netbtn{display:inline-flex;align-items:center;gap:6px;color:var(--k-food)}
-.srcs .netbtn .i{width:18px;height:18px}
 .lbadge.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
 .per100{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 12px;margin:0 0 12px;border-radius:var(--r-md);background:var(--input);box-shadow:var(--field-edge);font-size:14px;color:var(--ink2)}
 .per100 span:first-child{color:var(--muted);font-weight:600;margin-right:auto}
@@ -833,7 +825,7 @@ button.ghost{background:var(--card);box-shadow:var(--edge),0 4px 12px -4px rgba(
 /* «наполненные» цветом элементы — глянцевый блик сверху */
 .chip.on,.mealchip,.chk.on,.ck.on,.gy-ic.on,.gy-bump.on,.keybar .go,.wk-filter .chip.on,.wk-chips.pick .chip.on,.opt.on .optck,.wk-ok,.cgrid .cc.on,.sw.on{
   background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%)}
-.lico,.tbadge,.obicon{background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.2),0 4px 10px -3px rgba(0,0,0,.2)}
+.lico,.obicon{background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.2),0 4px 10px -3px rgba(0,0,0,.2)}
 .lico{border-radius:9px}
 
 /* 15.4 Карточки и списки */

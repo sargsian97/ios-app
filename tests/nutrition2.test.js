@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hourlyGoTos, historyMatches, explodeRecipeEntry, kcalFromMacros, recipeTotals } from '../web/src/domain/nutrition.js';
+import { matchDocs } from '../web/src/services/foodsearch/index.js';
 import { addDays } from '../web/src/domain/calc/index.js';
 
 const e = (id, date, time, name, ref = null) => ({ id, date, time, name, ref: ref || { kind: 'quick', id: null }, nutrients: { kcal: 100 } });
@@ -25,9 +26,12 @@ test('«обычно в это время»: частые записи в окн
 
 test('поиск по истории: начала слов, ё = е, без повторов', () => {
   const list = [e('1', '2026-10-10', '08:00', 'Творог 5 %'), e('2', '2026-10-11', '08:00', 'Творог 5 %'), e('3', '2026-10-12', '09:00', 'Мёд')];
-  assert.equal(historyMatches(list, 'твор').length, 1);
-  assert.deepEqual(historyMatches(list, 'мед').map((x) => x.name), ['Мёд']);
-  assert.deepEqual(historyMatches(list, ''), []);
+  const opts = { match: (docs, q) => matchDocs(docs, q, { limit: 1000, fuzzy: false }) };
+  assert.equal(historyMatches(list, 'твор', opts).length, 1);
+  assert.deepEqual(historyMatches(list, 'мед', opts).map((x) => x.name), ['Мёд']);
+  assert.deepEqual(historyMatches(list, '', opts), []);
+  /* формы слова и порядок: последние выше */
+  assert.deepEqual(historyMatches(list, 'творога', opts).map((x) => x.id), ['2']);
 });
 
 test('разложить рецепт на продукты в той же доле', () => {

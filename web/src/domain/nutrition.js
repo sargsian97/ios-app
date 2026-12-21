@@ -103,11 +103,11 @@ export function entryHour(e) {
   return h >= 0 && h <= 23 ? h : 12;
 }
 
-/* Приём пищи по времени: завтрак до 11, обед до 16, ужин до 21, иначе перекус. Явный meal важнее. */
+/* Приём пищи по времени: до 4 утра — перекус, завтрак до 11, обед до 16, ужин до 21, иначе перекус. Явный meal важнее. */
 export function mealOf(e) {
   if (e && ['b', 'l', 'd', 's'].includes(e.meal)) return e.meal;
   const h = entryHour(e);
-  return h < 11 ? 'b' : h < 16 ? 'l' : h < 21 ? 'd' : 's';
+  return h < 4 ? 's' : h < 11 ? 'b' : h < 16 ? 'l' : h < 21 ? 'd' : 's';
 }
 
 /* Часы для таймлайна: видимый диапазон плюс часы, где есть записи; hideEmpty — только с записями */
@@ -263,15 +263,12 @@ export function hourlyGoTos(entries, { time, today, days = 60, windowMin = 90, m
   return [...stat.values()].filter((s) => s.n >= minCount).sort((a, b) => b.n - a.n || (b.last.date + b.last.time).localeCompare(a.last.date + a.last.time)).slice(0, limit).map((s) => s.last);
 }
 
-/* Поиск по истории: последние записи с названием, где каждое слово запроса — начало слова */
-export function historyMatches(entries, query, { limit = 5 } = {}) {
-  const norm = (x) => String(x || '').toLowerCase().replace(/ё/g, 'е');
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return recentItems(entries, { limit: 1000 }).filter((e) => {
-    const n = ' ' + norm(e.name).replace(/[^\p{L}\p{N}]+/gu, ' ');
-    return words.every((w) => n.includes(' ' + w));
-  }).slice(0, limit);
+/* Поиск по истории: match(документы с name, запрос) — подбор по названию (services/foodsearch), последние записи выше */
+export function historyMatches(entries, query, { limit = 5, match }) {
+  if (!String(query || '').trim()) return [];
+  const list = recentItems(entries, { limit: 1000 });
+  const hit = new Set(match(list, query));
+  return list.filter((e) => hit.has(e)).slice(0, limit);
 }
 
 /* Разложить запись-рецепт на записи ингредиентов той же доли (без вложенных рецептов — они тоже раскладываются).

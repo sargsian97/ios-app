@@ -10,19 +10,19 @@ import { latestMeasure, seriesOf, lastDays, dailyScale } from '../../../domain/b
 import { addDays } from '../../../data/journal.js';
 import { WeighSheet, MeasureSheet } from './sheets.js';
 import { PhotoThumbs } from './photos.js';
-import { BODY_OUTLINE } from '../../train/muscle-map.js';
+import { BodyShape } from '../../train/muscle-map.js';
 import { measureLabel, fatMethodLabel } from './labels.js';
 import { MEASUREMENTS } from '../../../data/models/body.js';
 
 const PERIODS = [[7, 'body.p.7'], [14, 'body.p.14'], [30, 'body.p.30'], [90, 'body.p.90'], [0, 'body.p.all']];
 /* выноски силуэта (координаты макета 326 × 282): лента e = [cx, cy, rx, ry, поворот], линия к выноске, точка, сторона и высота выноски */
 const BM_POINTS = [
-  { k: 'neck', e: [163, 44, 9, 2.6], ln: 'M84 44H153', dot: [153, 44], side: 'l', top: 16 },
-  { k: 'waist', e: [163, 109, 19, 3.6], ln: 'M84 109H143', dot: [143, 109], side: 'l', top: 82 },
-  { k: 'hips', e: [163, 132, 23.5, 4], ln: 'M84 176H118L139 134', dot: [139, 133], side: 'l', top: 148 },
-  { k: 'shoulders', e: [163, 56, 37, 4], ln: 'M241 56H200', dot: [200, 56], side: 'r', top: 28 },
-  { k: 'bicepsL', e: [195, 80, 6.5, 2.4, -12], ln: 'M241 116H220L201 82', dot: [201, 81], side: 'r', top: 88 },
-  { k: 'thighL', e: [176, 160, 10, 3], ln: 'M241 180H200L187 161', dot: [187, 160], side: 'r', top: 152 }
+  { k: 'neck', e: [163, 44, 9, 2.6], ln: 'M92 44H153', dot: [153, 44], side: 'l', top: 16 },
+  { k: 'waist', e: [163, 109, 19, 3.6], ln: 'M92 109H143', dot: [143, 109], side: 'l', top: 82 },
+  { k: 'hips', e: [163, 132, 23.5, 4], ln: 'M92 176H118L139 134', dot: [139, 133], side: 'l', top: 148 },
+  { k: 'shoulders', e: [163, 56, 37, 4], ln: 'M234 56H200', dot: [200, 56], side: 'r', top: 28 },
+  { k: 'bicepsL', e: [195, 80, 6.5, 2.4, -12], ln: 'M234 116H220L201 82', dot: [201, 81], side: 'r', top: 88 },
+  { k: 'thighL', e: [176, 160, 10, 3], ln: 'M234 180H206L187 161', dot: [187, 160], side: 'r', top: 152 }
 ];
 
 /* Тренд и взвешивания — для экрана и обзора */
@@ -141,11 +141,12 @@ export function Body({ route }) {
       <div class="row bm-h"><b class="grow">${t('body.measures')}</b><button class="small bm-add" onClick=${() => setSheet({ kind: 'measure' })}>${t('body.addMeasures')}</button></div>
       <div class="bm">
         <svg viewBox="0 0 326 282" aria-hidden="true">
-          <defs><linearGradient id="bm-sil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bm-s1"/><stop offset="1" class="bm-s2"/></linearGradient>
-            <filter id="bm-tape" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-          <g transform="translate(95.5 4) scale(1.35)"><path class="bm-body" d=${BODY_OUTLINE.silhouette}/><path class="bm-body" d=${BODY_OUTLINE.head}/></g>
-          ${BM.map((x) => html`<ellipse class=${x.v ? 'bm-tape on' : 'bm-tape'} cx=${x.e[0]} cy=${x.e[1]} rx=${x.e[2]} ry=${x.e[3]} transform=${x.e[4] ? 'rotate(' + x.e[4] + ' ' + x.e[0] + ' ' + x.e[1] + ')' : null} filter=${x.v ? 'url(#bm-tape)' : null}/>`)}
+          <g transform="translate(95.5 4) scale(1.35)"><${BodyShape}/></g>
           ${BM.map((x) => html`<path class="bm-ln" d=${x.ln}/>`)}
+          ${/* лента обнимает тело: дальняя половина кольца бледнее ближней; невидимая толстая — чтобы попасть пальцем */
+          BM.map((x) => { const [cx, cy, rx, ry, a] = x.e; const arc = (sw) => 'M' + (cx - rx) + ' ' + cy + 'A' + rx + ' ' + ry + ' 0 0 ' + sw + ' ' + (cx + rx) + ' ' + cy;
+            return html`<g class=${'bm-tape' + (x.v ? ' on' : '') + (metric === x.k ? ' cur' : '')} transform=${a ? 'rotate(' + a + ' ' + cx + ' ' + cy + ')' : null}><path class="bm-far" d=${arc(1)}/><path class="bm-near" d=${arc(0)}/>
+              <ellipse class="bm-hit" cx=${cx} cy=${cy} rx=${rx + 5} ry=${ry + 7} onClick=${() => setMetric(metric === x.k ? 'weight' : x.k)}/></g>`; })}
           ${BM.filter((x) => x.v).map((x) => html`<circle class="bm-dot" cx=${x.dot[0]} cy=${x.dot[1]} r="2.2"/>`)}
         </svg>
         ${BM.map((x) => html`<button class=${'mtile bm-c' + (x.side === 'l' ? ' bm-l' : ' bm-r') + (metric === x.k ? ' on' : '')} style=${'top:' + (x.top / 282 * 100).toFixed(1) + '%'} onClick=${() => setMetric(metric === x.k ? 'weight' : x.k)}>

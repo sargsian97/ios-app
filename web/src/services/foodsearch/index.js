@@ -4,7 +4,8 @@ import { offSearchLocal, offProduct, stripMeta } from './off.js';
 import { usdaSearch } from './usda.js';
 import { cachedJson, offBudget } from './cache.js';
 import { rankOff } from './rank.js';
-import { synonymsFor } from './basic.js';
+import { synonymsFor, basicKey } from './basic.js';
+import { prepare, rank } from './match.js';
 import { recipeTotals, recipePer100 } from '../../domain/nutrition.js';
 import { barcodeVariants } from '../barcode.js';
 
@@ -12,19 +13,23 @@ const USDA_KEY = 'journal.usdaKey';
 export function getUsdaKey() { try { return localStorage.getItem(USDA_KEY) || ''; } catch (e) { return ''; } }
 export function setUsdaKey(k) { try { if (k) localStorage.setItem(USDA_KEY, k); else localStorage.removeItem(USDA_KEY); } catch (e) { /* приватный режим */ } }
 
-function norm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').trim(); }
+/* Ключи поиска по документу: документы неизменяемые, поэтому ключ считается один раз; у базовых продуктов — с синонимами таблицы */
+const keys = new WeakMap();
+function keyOf(doc) {
+  const full = doc.source === 'basic' && basicKey(doc.sourceId);
+  if (full) return full;
+  if (!keys.has(doc)) keys.set(doc, prepare({ name: doc.name, other: doc.brand ? [doc.brand] : [] }));
+  return keys.get(doc);
+}
+/* Подбор документов с названием по формам слов: «яйца» находит «Яйцо куриное» */
+export function matchDocs(docs, q, opts) { return rank(docs.map((doc) => ({ key: keyOf(doc), doc })), q, opts).map((x) => x.doc); }
 
 /* Свои продукты и рецепты, подходящие под запрос; пустой запрос — недавние */
 export function searchLocal(repos, q, { limit = 40 } = {}) {
-  const s = norm(q);
-  const words = s.split(/\s+/).filter(Boolean);
-  const match = (text) => words.every((w) => norm(text).includes(w));
-  const foods = repos.food.list((f) => !f.archived && (!s || match(f.name + ' ' + f.brand))).map((f) => ({ kind: 'food', doc: f }));
-  const recipes = repos.recipe.list((r) => !r.archived && (!s || match(r.name))).map((r) => ({ kind: 'recipe', doc: r }));
-  const score = (x) => (norm(x.doc.name).startsWith(words[0] || '') ? 0 : 1);
-  return foods.concat(recipes)
-    .sort((a, b) => score(a) - score(b) || (b.doc.lastUsedAt || '').localeCompare(a.doc.lastUsedAt || '') || a.doc.name.localeCompare(b.doc.name))
-    .slice(0, limit);
+  const all = repos.food.list((f) => !f.archived).map((doc) => ({ kind: 'food', doc })).concat(repos.recipe.list((r) => !r.archived).map((doc) => ({ kind: 'recipe', doc })));
+  const recent = (a, b) => (b.doc.lastUsedAt || '').localeCompare(a.doc.lastUsedAt || '') || a.doc.name.localeCompare(b.doc.name);
+  if (!String(q || '').trim()) return all.sort(recent).slice(0, limit);
+  return rank(all.map((x) => Object.assign({ key: keyOf(x.doc) }, x)), q, { limit: 1000 }).sort((a, b) => b.score - a.score || recent(a, b)).slice(0, limit).map(({ kind, doc }) => ({ kind, doc }));
 }
 
 /* Рецепт как строка выдачи: ккал на 100 г готового */

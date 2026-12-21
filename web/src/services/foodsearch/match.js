@@ -57,29 +57,32 @@ export function prepare({ name, syn = [], other = [] }) {
 }
 
 const latin = (w) => /^[a-z0-9.,%]+$/.test(w);
-/* Насколько слово запроса q подходит слову ключа k: 3 — начало слова, 2 — по основе, 1 — опечатка, 0 — нет */
-function wordScore(q, k) {
+/* «сыр» — это сыр, а не «грудка сырая» и «картофель сырой» */
+const RAW = /^сыр(ой|ая|ое|ые|ого|ую|ых)$/;
+/* Насколько слово запроса q подходит слову ключа k: 3 — начало слова, 2 — по основе, 1 — опечатка (только при fuzzy), 0 — нет */
+function wordScore(q, k, fuzzy) {
+  if (q.w === 'сыр' && RAW.test(k.w)) return 0;
   if (latin(q.w)) {
     if (k.lat.startsWith(q.lat) || (k.w.startsWith(q.w))) return 3;
-    if (q.w.length >= 5 && nearOne(q.lat, k.lat)) return 1;
+    if (fuzzy && q.w.length >= 5 && q.lat[0] === k.lat[0] && nearOne(q.lat, k.lat)) return 1;
     return 0;
   }
   if (k.w.startsWith(q.w)) return 3;
   if (q.st.length >= 3 && (k.st.startsWith(q.st) || (k.st.length >= 4 && q.st.startsWith(k.st)))) return 2;
-  if (q.w.length >= 5 && k.w.length >= 4 && nearOne(q.st, k.st)) return 1;
+  if (fuzzy && q.w.length >= 5 && k.w.length >= 4 && q.w[0] === k.w[0] && nearOne(q.st, k.st)) return 1;
   return 0;
 }
 
 /* Оценка записи по запросу: 0 — не подходит. Каждое слово запроса должно найтись (в названии, синонимах или
    армянских/латинских формах); очки — за точность, первое слово названия и совпадение начала всего названия. */
-export function score(prepared, queryWords) {
+export function score(prepared, queryWords, fuzzy = true) {
   if (!queryWords.length) return 0;
   let total = 0;
   for (const q of queryWords) {
     let best = 0;
-    prepared.name.forEach((k, i) => { const s = wordScore(q, k); if (s) best = Math.max(best, s * 20 + (i === 0 ? 10 : 0)); });
-    if (best < 60) prepared.syn.forEach((k) => { const s = wordScore(q, k); if (s) best = Math.max(best, s * 15); });
-    if (best < 45) prepared.other.forEach((k) => { const s = wordScore(q, k); if (s) best = Math.max(best, s * 13); });
+    prepared.name.forEach((k, i) => { const s = wordScore(q, k, fuzzy); if (s) best = Math.max(best, s * 20 + (i === 0 ? 10 : 0)); });
+    if (best < 60) prepared.syn.forEach((k) => { const s = wordScore(q, k, fuzzy); if (s) best = Math.max(best, s * 15); });
+    if (best < 45) prepared.other.forEach((k) => { const s = wordScore(q, k, fuzzy); if (s) best = Math.max(best, s * 13); });
     if (!best) return 0;
     total += best;
   }
@@ -91,11 +94,15 @@ export function score(prepared, queryWords) {
 
 export function queryWords(q) { return tokens(q).map(wordKey); }
 
-/* Подбор по списку: entries — [{ key: prepare(...), ...любые поля }]; возвращает записи с score по убыванию */
-export function rank(entries, q, { limit = 20 } = {}) {
+/* Подбор по списку: entries — [{ key: prepare(...), ...любые поля }]; возвращает записи с score по убыванию.
+   Опечатки прощаются, только когда точных совпадений нет: иначе «банан» приводит фарш бараний. fuzzy: false — не прощать совсем. */
+export function rank(entries, q, { limit = 20, fuzzy = true } = {}) {
   const words = queryWords(q);
   if (!words.length) return [];
-  return entries.map((e) => ({ e, s: score(e.key, words) })).filter((x) => x.s > 0)
+  const pass = (f) => entries.map((e) => ({ e, s: score(e.key, words, f) })).filter((x) => x.s > 0);
+  let hits = pass(false);
+  if (!hits.length && fuzzy) hits = pass(true);
+  return hits
     .sort((a, b) => b.s - a.s || a.e.key.full.length - b.e.key.full.length || a.e.key.full.localeCompare(b.e.key.full))
     .slice(0, limit).map((x) => Object.assign({ score: x.s }, x.e));
 }

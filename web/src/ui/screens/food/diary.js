@@ -11,10 +11,8 @@ import { dayBudget, weekStats } from '../../food/budget.js';
 import { dayTotals, timelineHours, mealOf, mealDefaultTime, lastMeal, foodNutrients, servingAmount, servingUnit, usableServings, baseUnit, copyEntries, moveEntries, explodeRecipeEntry } from '../../../domain/nutrition.js';
 import { uid } from '../../../data/ids.js';
 import { formatClock } from '../../../domain/units.js';
-import { CheckinBanner } from '../checkin.js';
 import { scaleNutrients, roundNutrients } from '../../../data/models/nutrients.js';
 import { toast } from '../../toast.js';
-import { Ring } from '../../viz.js';
 
 /* Адрес дневника на дату */
 export function dayPath(date) { return date === todayYmd() ? '/food' : '/food?d=' + date; }
@@ -80,20 +78,21 @@ export function FoodDiary({ route }) {
   async function copyYesterday() {
     const copies = copyEntries(prev, [date], { newId: uid });
     await store.batch(copies.map((c) => repos.foodEntry.putOp(c)));
+    toast({ text: t('food.copyTitle', { count: copies.length }), action: { label: t('common.undo'), run: () => store.batch(copies.map((c) => repos.foodEntry.removeOp(c.id))) } });
   }
 
   const view = dp.diaryView === 'timeline' ? 'timeline' : 'classic';
   const rowProps = { energy, selecting, sel, onTap: tap, onLong: longPress, onDelete: (e) => removeEntries([e]) };
 
-  /* быстрые действия из настроек питания (dietProfile.shortcuts): поиск, штрихкод, «Быстро» (свой продукт: ИИ по названию), фото;
+  /* быстрые действия из настроек питания (dietProfile.shortcuts): штрихкод, «Быстро» (свой продукт: ИИ по названию), фото; поиск — это «+»;
      у «Быстро» сразу поле названия — клавиатуру поднимаем ещё в нажатии (iOS) */
   const quick = (open) => { if (open === 'quick') keyboardSoon(); const time = today ? nowTime() : null; navigate(addPath(time ? mealOf({ time }) : 'l', time) + '&open=' + open); };
-  const QA = { search: ['search', 'food.qa.search', addNow], scan: ['barcode', 'food.qa.scan', () => quick('scan')], quick: ['bolt', 'food.qa.quick', () => quick('quick')], photo: ['camera', 'food.qa.photo', () => quick('photo')] };
+  const QA = { scan: ['barcode', 'food.qa.scan', () => quick('scan')], quick: ['bolt', 'food.qa.quick', () => quick('quick')], photo: ['camera', 'food.qa.photo', () => quick('photo')] };
   const shortcuts = (dp.shortcuts || []).filter((k) => QA[k]);
 
   return html`<${Page} title=${t('nav.food')}
       right=${html`<div class="row" style="gap:10px">
-        ${entries.length ? html`<button class="small" onClick=${() => { setSelecting(!selecting); setSel(new Set()); }}>${selecting ? t('common.done') : t('food.select')}</button>` : null}
+        ${selecting ? html`<button class="small" onClick=${() => { setSelecting(false); setSel(new Set()); }}>${t('common.done')}</button>` : null}
         <button class="ghost" aria-label=${t('food.menu')} onClick=${() => setMenu(true)}><${Icon} name="more"/></button>
       </div>`}>
     <div class="fhead">
@@ -101,7 +100,6 @@ export function FoodDiary({ route }) {
     </div>
     <${Head} totals=${totals} budget=${budget} energy=${energy} day=${day} entries=${entries} big=${dp.banner === 'eaten' ? 'eaten' : 'left'} showOver=${!!dp.showOverages} onOpen=${() => setReview(true)}/>
     ${shortcuts.length ? html`<div class="qacts">${shortcuts.map((k) => html`<button class="qact" onClick=${QA[k][2]}><${Icon} name=${QA[k][0]}/>${t(QA[k][1])}</button>`)}</div>` : null}
-    ${today ? html`<${CheckinBanner}/>` : null}
 
     ${!entries.length && day && day.fasting ? html`<div class="card empty">${t('food.empty.fasting')}</div>` : null}
     ${!entries.length && prev.length && !(day && day.fasting) ? html`<div class="card empty">${t('food.empty')}
@@ -111,7 +109,7 @@ export function FoodDiary({ route }) {
       ? html`<${Timeline} entries=${entries} dp=${dp} fmtTime=${fmtTime} today=${today} onAdd=${(hh) => addAt(mealOf({ time: hh }), hh)} ...${rowProps}/>`
       : html`<${Meals} entries=${entries} all=${all} date=${date} today=${today} fmtTime=${fmtTime} onAdd=${addAt} onRepeat=${repeatMeal} ...${rowProps}/>`}
 
-    ${!selecting ? html`<button class="fab primary" onClick=${addNow}><${Icon} name="plus"/>${t('food.addFab')}</button>` : null}
+    ${!selecting ? html`<button class="fab primary" aria-label=${t('food.addFab')} onClick=${addNow}><${Icon} name="plus"/></button>` : null}
     ${selecting ? html`<div class="selbar">
       <span class="grow">${t('food.selected', { count: chosen.length })}</span>
       <button class="small" disabled=${!chosen.length} onClick=${() => setCopyMove({ mode: 'copy', list: chosen })}>${t('food.copy')}</button>
@@ -124,6 +122,7 @@ export function FoodDiary({ route }) {
     <${EntrySheet} entry=${edit} onClose=${() => setEdit(null)} onDelete=${(e) => removeEntries([e])} onCopyMove=${(mode, e) => { setEdit(null); setCopyMove({ mode, list: [e] }); }}/>
     <${CopyMoveSheet} job=${copyMove} date=${date} onClose=${() => setCopyMove(null)} onDone=${() => { setCopyMove(null); setSel(new Set()); setSelecting(false); }}/>
     <${DayMenu} open=${menu} onClose=${() => setMenu(false)} date=${date} entries=${entries}
+      onSelect=${() => { setMenu(false); setSelecting(true); setSel(new Set()); }}
       onCopyDay=${() => { setMenu(false); setCopyMove({ mode: 'copy', list: entries }); }}
       onClear=${() => { setMenu(false); removeEntries(entries); }}
       onManual=${() => { setMenu(false); setManual(true); }}/>
@@ -137,7 +136,7 @@ function Head({ totals, budget, energy, day, entries, big, showOver, onOpen }) {
   const rawLeft = target - eaten, over = showOver && rawLeft < 0, left = showOver ? rawLeft : Math.max(0, rawLeft);
   const showLeft = big === 'left' && target > 0;
   const flags = [day && day.fasting ? t('food.flag.fasting') : null, day && day.partial ? t('food.flag.partial') : null, totals.manual ? t('food.flag.manual') : null].filter(Boolean);
-  const M = [['protein', 'food.macro.p', 'var(--m-p)'], ['fat', 'food.macro.f', 'var(--m-f)'], ['carbs', 'food.macro.c', 'var(--m-c)']];
+  const M = [['protein', 'food.macro.p', 'var(--m-p)'], ['fat', 'food.macro.f', 'var(--m-f)'], ['carbs', 'food.macro.c', 'var(--m-c)'], ['fiber', 'food.macro.fib', 'var(--m-fi)']];
   /* съедено по приёмам; при ручном итоге — одним куском */
   const parts = totals.manual ? (eaten ? [{ color: 'var(--k-food)', kcal: eaten }] : [])
     : MEALS.map(([m, , color]) => ({ color, kcal: dayTotals(entries.filter((e) => mealOf(e) === m)).kcal || 0 })).filter((x) => x.kcal > 0);
@@ -151,24 +150,21 @@ function Head({ totals, budget, energy, day, entries, big, showOver, onOpen }) {
       <span class="lnk fb-more">${t('food.review')}<${Icon} name="right"/></span>
     </span>
     <span class="fb-bar">${parts.map((x) => html`<i style=${'width:' + (x.kcal / scale * 100).toFixed(1) + '%;--mc:' + x.color}></i>`)}</span>
-    <span class="fb-leg">
-      <span class="fb-dots">${totals.manual ? null : parts.map((x) => html`<span><i style=${'background:' + x.color}></i>${energy.fmt(x.kcal)}</span>`)}</span>
+    <span class="fb-leg"><span>${showLeft ? t('food.eaten') : ''}</span>
       <span class="fb-of">${showLeft ? html`<b>${energy.fmt(eaten)}</b> ${t('food.ofGoal', { g: energy.fmt(target) })}` : target ? t('food.ofGoal', { g: energy.fmt(target) }) : t('food.goalSrc.none')}</span>
     </span>
     ${flags.length ? html`<span class="fb-flags">${flags.join(' · ')}</span>` : null}
-    <span class="fb-rings">${M.map(([k, label, color]) => {
+    <span class="fb-macs">${M.map(([k, label, color]) => {
       const v = totals[k] || 0, tg = budget[k] || 0;
-      return html`<span class="fb-m" style=${'--rc:' + color}>
-        <${Ring} share=${tg > 0 ? v / tg : 0}>${tg > 0 ? Math.round(v / tg * 100) + '%' : '—'}<//>
-        <span class="fb-ml"><span>${t(label)}</span><b>${fmtNum(v)} <small>${tg ? '/ ' + fmtNum(tg) + ' ' : ''}${t('unit.g')}</small></b></span>
-      </span>`;
+      return html`<span class="fb-m" style=${'--mc:' + color}><span>${t(label)}</span><b>${fmtNum(v)}</b>
+        <small>${tg ? t('food.ofG', { g: fmtNum(tg) }) : t('unit.g')}</small><i><em style=${'width:' + (tg ? Math.min(100, v / tg * 100).toFixed(1) : 0) + '%'}></em></i></span>`;
     })}</span>
   </button>`;
 }
 
 /* ---------- по приёмам пищи: стеклянная карточка — точка цвета, время, сумма, строки, «Добавить» ---------- */
 function Meals({ entries, all, date, today, energy, fmtTime, selecting, sel, onTap, onLong, onDelete, onAdd, onRepeat }) {
-  return html`${MEALS.map(([m, label, color]) => {
+  return html`${MEALS.map(([m, label, , icon]) => {
     const list = entries.filter((e) => mealOf(e) === m);
     const sum = dayTotals(list);
     const lm = !list.length ? lastMeal(all, m, { before: date, addDays }) : null;
@@ -176,7 +172,7 @@ function Meals({ entries, all, date, today, energy, fmtTime, selecting, sel, onT
     const time = list.map((e) => e.time).filter(Boolean).sort()[0];
     const add = () => onAdd(m, mealDefaultTime(m, today ? nowTime() : null));
     return html`<div class=${'card meal' + (list.length ? '' : ' mempty')}>
-      <div class="mh row"><span class="mdot" style=${'background:' + color + ';color:' + color}></span><b>${t(label)}</b>
+      <div class="mh row"><span class="mico"><${Icon} name=${icon}/></span><b>${t(label)}</b>
         ${time ? html`<span class="mtime">${fmtTime(time)}</span>` : null}
         ${list.length ? html`<span class="hs">${energy.fmt(sum.kcal)} <small>${energy.unit}</small></span>` : html`<span class="hs muted">${t('food.meal.empty')}</span>`}</div>
       ${list.length ? html`<div class="fm mline">${macroLine(sum)}</div>` : null}
@@ -309,22 +305,27 @@ function EntrySheet({ entry, onClose, onDelete, onCopyMove }) {
     const food = entry.ref && entry.ref.kind === 'food' ? repos.food.get(entry.ref.id) : null;
     /* продукт с тех пор мог сменить меру (граммы ↔ штуки) — тогда запись правится сама по себе, без него */
     const same = food && (entry.unit === 'piece') === (baseUnit(food) === 'piece') ? food : null;
-    const serving = same && usableServings(same).some((s) => s.id === entry.servingId) ? entry.servingId : '';
-    setD({ time: entry.time, meal: mealOf(entry), servingId: serving, qty: serving ? (entry.quantity ?? 1) : (entry.amount ?? null), name: entry.name, n: Object.assign({}, entry.nutrients), food: same, touched: false });
+    const portion = entry.servingId === 'serving' && entry.quantity > 0 && entry.ref && entry.ref.kind === 'recipe';
+    const serving = portion ? 'serving' : same && usableServings(same).some((s) => s.id === entry.servingId) ? entry.servingId : '';
+    setD({ time: entry.time, meal: mealOf(entry), servingId: serving, portion, qty: serving ? (entry.quantity ?? 1) : (entry.amount ?? null), name: entry.name, n: Object.assign({}, entry.nutrients), food: same, touched: false });
   }, [entry && entry.id]);
   if (!entry || !d) return null;
   const food = d.food;
   const servings = usableServings(food), serving = servings.find((s) => s.id === d.servingId) || null;
-  const counted = !!serving || entry.unit === 'piece';
-  const amount = food ? servingAmount(food, d.servingId, d.qty) : d.qty;
+  const counted = !!serving || d.portion || entry.unit === 'piece';
+  const share = d.portion ? (d.qty > 0 ? d.qty / entry.quantity : 0) : null; /* порции рецепта: во сколько раз больше записанного */
+  const amount = d.portion ? (entry.amount ? Math.round(entry.amount * share) : null) : food ? servingAmount(food, d.servingId, d.qty) : d.qty;
   /* запись без веса (быстрая) хранит только калории — количество не обязательно */
-  const ok = food ? amount > 0 : entry.amount ? amount > 0 : true;
-  /* без продукта: при смене веса нутриенты меняются пропорционально, пока их не правили руками */
-  const n = food ? foodNutrients(food, amount)
-    : (!d.touched && entry.amount > 0 && amount > 0 && amount !== entry.amount ? roundNutrients(scaleNutrients(entry.nutrients, amount / entry.amount), 2) : d.n);
+  const ok = d.portion ? d.qty > 0 : food ? amount > 0 : entry.amount ? amount > 0 : true;
+  /* запись — снимок: правка времени или приёма её калорий не меняет, новое количество — пропорционально.
+     Если продукт с тех пор поправили, пересчитать по нему можно отдельной кнопкой (d.fresh). */
+  const k = share != null ? share : entry.amount > 0 && amount > 0 ? amount / entry.amount : null;
+  const kept = k == null ? (food && amount > 0 ? foodNutrients(food, amount) : d.n) : k === 1 ? entry.nutrients : roundNutrients(scaleNutrients(entry.nutrients, k), 2);
+  const n = d.touched ? d.n : d.fresh && food ? foodNutrients(food, amount) : kept;
+  const stale = food && amount > 0 && !d.fresh && !d.touched && Math.abs((foodNutrients(food, amount).kcal || 0) - (kept.kcal || 0)) > Math.max(3, (kept.kcal || 0) * 0.03);
   async function save() {
     if (!ok) return;
-    const patch = { time: d.time || entry.time, meal: d.meal, name: d.name, nutrients: n, amount: amount || null, servingId: food ? d.servingId : entry.servingId || '', servingLabel: serving ? serving.label : food ? '' : entry.servingLabel || '', quantity: food ? (serving ? d.qty : null) : entry.quantity ?? null };
+    const patch = { time: d.time || entry.time, meal: d.meal, name: d.name, nutrients: n, amount: amount || null, servingId: food || d.portion ? d.servingId : entry.servingId || '', servingLabel: serving ? serving.label : food ? '' : entry.servingLabel || '', quantity: d.portion || serving ? d.qty : food ? null : entry.quantity ?? null };
     await repos.foodEntry.update(entry.id, patch);
     onClose();
   }
@@ -338,10 +339,11 @@ function EntrySheet({ entry, onClose, onDelete, onCopyMove }) {
       ${servings.map((s) => html`<button role="radio" aria-checked=${d.servingId === s.id} class=${'chip' + (d.servingId === s.id ? ' on' : '')} onClick=${() => { if (d.servingId !== s.id) setD(Object.assign({}, d, { servingId: s.id, qty: 1 })); }}>${s.label} · ${fmtNum(s.amount)} ${unitName(baseUnit(food))}</button>`)}
       <button role="radio" aria-checked=${!d.servingId} class=${'chip' + (!d.servingId ? ' on' : '')} onClick=${() => { if (d.servingId) setD(Object.assign({}, d, { servingId: '', qty: amount || null })); }}>${baseUnit(food) === 'ml' ? t('food.inMl') : t('food.inGrams')}</button>
     </div>` : null}
-    ${food || entry.amount ? html`<div style="margin-top:12px"><${Stepper} big=${true} value=${d.qty} onChange=${(v) => setD(Object.assign({}, d, { qty: v }))} step=${counted ? 1 : 10} digits=${counted ? 2 : 0}
-      unit=${serving ? servingUnit(serving.label) : unitName(food ? baseUnit(food) : entry.unit)} label=${counted ? t('food.qty') : t('food.grams')} onEnter=${save}/>
+    ${food || entry.amount || d.portion ? html`<div style="margin-top:12px"><${Stepper} big=${true} value=${d.qty} onChange=${(v) => setD(Object.assign({}, d, { qty: v }))} step=${counted ? 1 : 10} digits=${counted ? 2 : 0}
+      unit=${d.portion ? t('food.recipe.srvShort') : serving ? servingUnit(serving.label) : unitName(food ? baseUnit(food) : entry.unit)} label=${counted ? t('food.qty') : t('food.grams')} onEnter=${save}/>
       ${serving ? html`<div class="hint" style="text-align:center;margin-top:4px">= ${fmtNum(amount || 0)} ${unitName(baseUnit(food))}</div>` : null}</div>` : null}
-    ${food ? html`<div class="pcard"><div class="pc-k"><b>${energy.fmt(n.kcal)}</b><small>${energy.unit}</small></div><div class="pc-m">${macroLine(n)}</div></div>` : html`<div class="grid2" style="margin-top:12px">
+    ${food || d.portion ? html`<div class="pcard"><div class="pc-k"><b>${energy.fmt(n.kcal)}</b><small>${energy.unit}</small></div><div class="pc-m">${macroLine(n)}</div>
+      ${stale ? html`<button class="linkbtn" onClick=${() => setD(Object.assign({}, d, { fresh: true }))}>${t('food.recalc')}</button>` : null}</div>` : html`<div class="grid2" style="margin-top:12px">
       <${Field} label=${t('food.n.kcal')}><input inputmode="decimal" value=${n.kcal ?? ''} onInput=${(e) => setN('kcal', e.currentTarget.value)}/><//>
       <${Field} label=${t('food.n.protein')}><input inputmode="decimal" value=${n.protein ?? ''} onInput=${(e) => setN('protein', e.currentTarget.value)}/><//>
       <${Field} label=${t('food.n.fat')}><input inputmode="decimal" value=${n.fat ?? ''} onInput=${(e) => setN('fat', e.currentTarget.value)}/><//>
@@ -388,10 +390,11 @@ function CopyMoveSheet({ job, date, onClose, onDone }) {
 }
 
 /* ---------- меню дня ---------- */
-function DayMenu({ open, onClose, date, entries, onCopyDay, onClear, onManual }) {
+function DayMenu({ open, onClose, date, entries, onSelect, onCopyDay, onClear, onManual }) {
   const go = (p) => { onClose(); navigate(p); };
   return html`<${Sheet} open=${open} onClose=${onClose} title=${t('food.menu')}>
     <div class="list menu">
+      ${entries.length ? html`<button class="lrow" onClick=${onSelect}><span class="ll">${t('food.selectMany')}</span></button>` : null}
       ${entries.length ? html`<button class="lrow" onClick=${onCopyDay}><span class="ll">${t('food.copyDay')}</span></button>` : null}
       <button class="lrow" onClick=${() => go('/food/add?tab=history' + (date === todayYmd() ? '' : '&d=' + date))}><span class="ll">${t('food.fromHistory')}</span></button>
       <button class="lrow" onClick=${onManual}><span class="ll">${t('food.manualTotals')}</span></button>

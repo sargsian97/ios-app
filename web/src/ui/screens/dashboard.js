@@ -18,7 +18,7 @@ import { nowTime } from '../food/parts.js';
 import { StepsSheet, stepsWeek } from '../train/steps.js';
 import { forecastGoalDate, diffDays, WEIGHT_STALE_DAYS } from '../../domain/calc/index.js';
 import { wdShort, useCatalog, fmtClock } from '../train/catalog.js';
-import { suggestPlan, planItems, sortLogs, workoutSummary, previousSets } from '../../domain/workout.js';
+import { suggestPlan, planItems, sortLogs, workoutSummary } from '../../domain/workout.js';
 import { activeProgram, programWeekMods } from '../../domain/training-program.js';
 import { startWorkout, sortPlans } from './train/train.js';
 import { useNow } from '../train/timer.js';
@@ -107,7 +107,6 @@ export function Dashboard() {
       <button class="ghost" aria-label=${t('more.history')} onClick=${() => navigate('/more/history')}><${Icon} name="cal"/></button>
     </div>
     <${ImportCard}/>
-    ${ciDue ? html`<${CheckinBanner}/>` : html`<${BackupBanner} store=${store}/>`}
     ${!profile.onboardedAt ? html`<${Card} cls="welcome" title=${t('dash.setup.title')} icon="target" color="var(--k-plan)">
       <div class="hint" style="margin:0 0 12px">${t('dash.setup.text')}</div>
       <button class="primary" style="width:100%" onClick=${() => navigate('/onboarding')}>${t('dash.setup.go')}</button>
@@ -128,11 +127,12 @@ export function Dashboard() {
         })}</div>
       </div>
       <div class="tf-foot">
-        <span class="tf-of">${t('food.eaten')} <b>${e(eaten)}</b>${target ? ' ' + t('food.ofGoal', { g: e(target) }) + ' ' + energyUnit : ''}</span>
+        <span class="tf-of">${t('food.eaten')}<span><b>${e(eaten)}</b>${target ? ' ' + t('food.ofGoal', { g: e(target) }) : ''} ${energyUnit}</span></span>
         <button class="tf-add" onClick=${addFood}><${Icon} name="plus" size=${18}/>${t('food.addFab')}</button>
       </div>
     </section>
     <${NowCard} today=${today}/>
+    ${ciDue ? html`<${CheckinBanner}/>` : html`<${BackupBanner} store=${store}/>`}
     <div class="dgrid">
       <${Tile} icon="scale" color="var(--k-body)" tc="var(--t-body)" label=${t('dash.weight')} value=${w ? dw(w.weight) : '—'}
         unit=${w ? wu : null} sub=${wSub || t('dash.weight.empty')} link=${weighedToday ? null : t('dash.weigh')} href=${weighedToday ? '/body' : '/body?open=weigh'}
@@ -189,14 +189,6 @@ function NowCard({ today }) {
   const prim = new Set(), sec = new Set();
   items.forEach((it) => { const x = cat.byId[it.exerciseId]; if (x) { (x.primaryMuscles || []).forEach((m) => prim.add(m)); (x.secondaryMuscles || []).forEach((m) => sec.add(m)); } });
   const sets = items.reduce((n, it) => n + (it.sets || 0), 0);
-  const units = repos.profile.get().units;
-  const chip = (it) => {
-    const prev = it.exerciseId ? previousSets(logs, it.exerciseId) : null;
-    const best = prev ? prev.sets.reduce((b, x) => (x.weight != null && (b == null || x.weight > b.weight) ? x : b), null) : null;
-    const scheme = it.sets ? it.sets + '×' + (it.repMin && it.repMax && it.repMin !== it.repMax ? it.repMin + '–' + it.repMax : (it.repMax || it.repMin || '')) : '';
-    const tail = best ? fmtNum(toDisplay('weight', best.weight, units), 1) + ' ' + t(unitKey('weight', units)) : scheme.replace(/×$/, '');
-    return [nameOf(it), tail].filter(Boolean).join(' · ');
-  };
   return html`<div class="card tnext wk-today">
     <div class="tn-top">
       <div class="tn-txt">
@@ -206,9 +198,9 @@ function NowCard({ today }) {
           ${pwk && !pwk.finished ? html`<span>${prog.name} · ${t('prog.weekOf', { n: pwk.week + 1, total: pwk.weeks })}</span>` : null}</span>
         ${sug.why === 'missed' ? html`<span class="tn-st"><i></i>${t('dash.now.missedOn', { d: fmtDate(sug.date, 'dm') })}</span>` : null}
       </div>
-      ${prim.size ? html`<div class="tn-map"><${MuscleMap} primary=${[...prim]} secondary=${[...sec]}/></div>` : null}
+      ${prim.size ? html`<div class="tn-map"><${MuscleMap} primary=${[...prim]} secondary=${[...sec]} mini=${true}/></div>` : null}
     </div>
-    ${items.length ? html`<div class="tn-chips">${items.slice(0, 3).map((it) => html`<span>${chip(it)}</span>`)}${items.length > 3 ? html`<span class="more">${t('dash.now.more', { count: items.length - 3 })}</span>` : null}</div>` : null}
+    ${items.length ? html`<p class="tn-list">${items.map(nameOf).join(' · ')}</p>` : null}
     <div class="tn-acts">
       <button class="primary grow" disabled=${!cat.ready} onClick=${() => startWorkout(app, { plan: sug.plan, date: today, catalog: cat.byId })}><${Icon} name="play"/>${t('train.start')}</button>
       <button class="tn-alt" onClick=${() => navigate('/train')}>${t('train.other')}</button>

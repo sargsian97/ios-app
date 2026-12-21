@@ -94,7 +94,7 @@ function screenFor(path) {
 }
 
 /* Цвет свечения фона по разделу */
-const GLOW = { '/': '10,132,255', '/food': '255,69,58', '/train': '138,135,255', '/body': '175,82,222', '/more': '142,142,147' };
+const GLOW = { '/': '10,132,255', '/food': '255,112,60', '/train': '122,118,255', '/body': '175,82,222', '/more': '142,142,160' };
 
 function tabOf(path) {
   if (path === '/') return 'home';
@@ -185,6 +185,7 @@ export function App() {
   useLayoutEffect(() => {
     const g = GLOW[path] || GLOW['/' + (route.parts[0] || '')] || GLOW['/more'];
     document.body.style.setProperty('--tabrgb', g);
+    document.body.dataset.section = tabOf(path); /* цвет раздела: --accent в стилях */
     document.body.classList.toggle('no-tabs', fullScreen);
     const y = takeScroll('#' + path);
     if (y != null) window.scrollTo(0, y);
@@ -204,6 +205,8 @@ export function App() {
 }
 
 export function mountApp(el, ctx) {
+  /* iOS включает :active только там, где есть обработчик касания, — без него кнопки не откликаются на палец */
+  document.addEventListener('touchstart', () => {}, { passive: true });
   el.textContent = '';
   render(html`<${AppCtx.Provider} value=${ctx}><${App}/><//>`, el);
 }

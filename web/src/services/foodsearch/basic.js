@@ -25,11 +25,17 @@ export function setTable(d) {
   return table;
 }
 
+/* Ключ поиска базового продукта, сохранённого в свои: с синонимами, армянским и латиницей из таблицы */
+export function basicKey(sourceId) {
+  const it = table && table.items.find((x) => x.id === sourceId);
+  return it ? it.key : null;
+}
+
 /* Поиск по таблице; exclude — id, которые уже есть в своих продуктах (чтобы не дублировать строки) */
-export function searchBasic(q, { limit = 12, exclude = null } = {}) {
+export function searchBasic(q, { limit = 12, exclude = null, fuzzy = true } = {}) {
   if (!table) return [];
   const list = exclude ? table.items.filter((it) => !exclude.has(it.id)) : table.items;
-  return rank(list, q, { limit });
+  return rank(list, q, { limit, fuzzy });
 }
 
 /* Синонимы запроса для поиска в интернете: русские, армянские и латинские формы продуктов, чьё название

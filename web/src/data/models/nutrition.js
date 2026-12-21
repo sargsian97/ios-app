@@ -121,6 +121,7 @@ export const Favorite = model({
   fields: {
     ref: ref(['food', 'recipe']),
     servingId: f.string({ def: '' }),
+    quantity: f.number({ min: 0 }),
     amount: f.number({ min: 0 }),
     order: f.number({ def: 0, nullable: false })
   }

@@ -60,9 +60,9 @@ export function TrainHome({ route }) {
   const [steps, setSteps] = useState(null); /* дата, за которую открыт ввод шагов */
   /* ?open=steps — открыть ввод шагов и убрать параметр из адреса */
   useEffect(() => { if (route.query.open === 'steps') { setSteps(date); navigate('/train' + (isToday ? '' : '?d=' + date), { replace: true }); } }, [route.query.open]);
-  /* переключатель шаблонов в герое: шаблоны программы (или все), если их от 2 до 4 */
+  /* переключатель шаблонов в герое: шаблоны программы (или все) лентой, если их от 2 до 7 */
   const segPlans = (progPlans.length ? progPlans : plans);
-  const showSeg = segPlans.length >= 2 && segPlans.length <= 4;
+  const showSeg = segPlans.length >= 2 && segPlans.length <= 7;
   const shownPlan = (pickId && plans.find((p) => p.id === pickId)) || (sug && sug.plan);
   const isSug = sug && shownPlan && shownPlan.id === sug.plan.id;
   const start = (plan) => (s ? navigate('/train/session') : startWorkout(app, { plan, date, catalog: cat.byId }));
@@ -87,9 +87,9 @@ export function TrainHome({ route }) {
     ${dayLogs.length ? html`<div class="ltitle">${isToday ? t('train.doneToday') : t('train.dayLogs')}</div><div class="list">${dayLogs.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}</div>` : !isToday ? html`<div class="card empty">${t('train.dayEmpty')}</div>` : null}
     ${!s ? html`<div class="card thero wk-today">
       ${sug ? html`
-        ${showSeg && !doneToday ? html`<div class="pills th-seg" role="radiogroup" aria-label=${t('train.choose')}>${segPlans.map((p) => html`<button type="button" role="radio" aria-checked=${shownPlan.id === p.id} class=${'pill' + (shownPlan.id === p.id ? ' on' : '')} onClick=${() => setPickId(p.id)}>${p.name}</button>`)}</div>` : null}
+        ${showSeg && !doneToday ? html`<div class="th-seg" role="radiogroup" aria-label=${t('train.choose')}>${segPlans.map((p) => html`<button type="button" role="radio" aria-checked=${shownPlan.id === p.id} class=${'chip' + (shownPlan.id === p.id ? ' on' : '')} onClick=${() => setPickId(p.id)}>${p.name}</button>`)}</div>` : null}
         <${PlanHero} plan=${shownPlan} byId=${cat.byId} logs=${logs} units=${units}
-          label=${doneToday ? t('train.another') : isToday ? t('train.today') : t('train.forDay')}
+          label=${doneToday ? t('train.another') : !isToday ? t('train.forDay') : isSug && sug.why !== 'today' ? t('train.nextOne') : t('train.today')}
           why=${isToday && !doneToday && isSug && (sug.why === 'missed' || sug.why === 'next') ? whyLabel(sug.why) + ' · ' + fmtDate(sug.date, 'dm') : null}
           prog=${prog && shownPlan.programId === prog.id && pwk && !pwk.finished ? html`<button class="wk-progline" onClick=${() => navigate('/train/programs')}>${prog.name} · ${t('prog.weekOf', { n: pwk.week + 1, total: pwk.weeks })}${pwk.deload ? ' · ' + t('prog.deload') : pwk.mods && pwk.mods.heavy != null ? ' · ' + t(pwk.mods.heavy ? 'prog.heavy' : 'prog.light') : ''}</button>` : null}
           brief=${doneToday}/>
@@ -167,7 +167,7 @@ function PlanHero({ plan, byId, logs, units, label, why, prog, brief }) {
         ${brief ? null : html`<span class="tn-sub"><span>${t('train.plan.count', { count: items.length })}</span>${sets ? html`<span>${t('train.sum.sets', { count: sets })}</span>` : null}</span>`}
         ${why ? html`<span class="tn-st"><i></i>${why}</span>` : null}
       </div>
-      ${!brief && prim.size ? html`<div class="tn-map th-map"><${MuscleMap} primary=${[...prim]} secondary=${[...sec]}/></div>` : null}
+      ${!brief && prim.size ? html`<div class="tn-map th-map"><${MuscleMap} primary=${[...prim]} secondary=${[...sec]} mini=${true}/></div>` : null}
     </div>
     ${brief || !items.length ? null : html`<div class="th-list">
       ${(all ? items : items.slice(0, 3)).map(row)}
@@ -180,8 +180,9 @@ function GymLine() {
   const { repos } = useApp();
   useData(['gyms', 'workoutProfile']);
   const g = defaultGym(repos.gym.list(), repos.workoutProfile.get());
-  return html`<button class="wk-gymline" onClick=${() => navigate(g ? '/train/gym/' + encodeURIComponent(g.id) : '/train/gyms')}>
-    <${Icon} name=${g ? g.icon || 'gym' : 'gym'}/><span>${g ? t('train.gymLine', { name: g.name }) : t('train.gymNone')}</span><${Icon} name="right" cls="chev"/></button>`;
+  if (!g) return null;
+  return html`<button class="wk-gymline" onClick=${() => navigate('/train/gym/' + encodeURIComponent(g.id))}>
+    <${Icon} name=${g.icon || 'gym'}/><span>${t('train.gymLine', { name: g.name })}</span><${Icon} name="right" cls="chev"/></button>`;
 }
 
 export function ActiveCard({ s }) {

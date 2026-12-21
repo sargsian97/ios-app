@@ -4,7 +4,7 @@ import { Icon } from './icons.js';
 import { t } from '../i18n/index.js';
 
 /* Экран с большим заголовком; back — путь «назад» (показывает кнопку); navRight — кнопка справа в строке «назад» */
-export function Page({ title, icon, color, back, backLabel, right, navRight, children }) {
+export function Page({ title, back, backLabel, right, navRight, children }) {
   useLayoutEffect(() => { setScreenTitle(typeof title === 'string' ? title : ''); }, [title]);
   /* подпись — экран, на который действительно вернёмся; длинное название не помещается — просто «Назад» */
   const [prev] = useState(() => (canGoBack() ? prevTitle() || t('common.back') : null));
@@ -12,16 +12,16 @@ export function Page({ title, icon, color, back, backLabel, right, navRight, chi
   return html`<div class="wrap page">
     ${back ? html`<div class="navbar"><button class="back" onClick=${() => goBack(back)}><${Icon} name="left"/>${label}</button>${navRight || null}</div>` : null}
     <div class="top">
-      <h1>${icon ? html`<span class="tbadge" style=${'background:' + color}><${Icon} name=${icon}/></span>` : null}${title}</h1>
+      <h1>${title}</h1>
       ${right || null}
     </div>
     ${children}
   </div>`;
 }
 
-export function Card({ title, icon, color, children, cls }) {
+export function Card({ title, children, cls }) {
   return html`<div class=${'card pad ' + (cls || '')}>
-    ${title ? html`<h2 class="h2i" style=${'--cc:' + (color || 'var(--accent)')}>${icon ? html`<${Icon} name=${icon}/>` : null}<span>${title}</span></h2>` : null}
+    ${title ? html`<h2 class="h2i">${title}</h2>` : null}
     ${children}
   </div>`;
 }
@@ -67,6 +67,21 @@ export function Field({ label, hint, error, children }) {
   </label>`;
 }
 
+/* Окно поверх экрана: фокус переходит внутрь (для VoiceOver и клавиатуры), всё позади недоступно, после закрытия фокус возвращается.
+   Фокус не забираем, если внутри уже стоит курсор: иначе iOS спрячет клавиатуру. */
+function useModalFocus(open, ref) {
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return;
+    const box = ref.current, before = document.activeElement;
+    const hidden = [];
+    for (let el = box; el && el.parentElement && el !== document.body; el = el.parentElement) {
+      for (const sib of el.parentElement.children) if (sib !== el && !sib.inert && !sib.matches('.sheet-bg,.toast,script,style')) { sib.inert = true; hidden.push(sib); }
+    }
+    if (!box.contains(document.activeElement) && !document.activeElement.matches('input[aria-hidden]')) box.focus({ preventScroll: true });
+    return () => { hidden.forEach((el) => { el.inert = false; }); if (before && before.isConnected && before.focus && !before.matches('input,textarea,select')) before.focus({ preventScroll: true }); };
+  }, [open]);
+}
+
 /* Нижняя шторка: закрывается тапом по фону, Esc, крестиком и свайпом вниз за «ручку» или заголовок */
 export function Sheet({ open, onClose, title, children }) {
   const [shown, setShown] = useState(false);
@@ -79,6 +94,7 @@ export function Sheet({ open, onClose, title, children }) {
     const tm = setTimeout(() => setShown(true), 450);
     return () => { document.removeEventListener('keydown', k); unlock(); clearTimeout(tm); };
   }, [open]);
+  useModalFocus(open, ref);
   if (!open) return null;
   /* перетаскивание: слушаем окно, без захвата указателя — иначе клик по кнопке в заголовке не доходит до кнопки */
   const onDown = (e) => {
@@ -96,7 +112,7 @@ export function Sheet({ open, onClose, title, children }) {
   };
   const handle = { onPointerDown: onDown };
   return html`<div class=${'sheet-bg' + (shown ? '' : ' in')} onClick=${onClose}></div>
-    <div ref=${ref} class=${'sheet' + (shown ? '' : ' in')} role="dialog" aria-modal="true" aria-label=${title}>
+    <div ref=${ref} class=${'sheet' + (shown ? '' : ' in')} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1">
       <div class="grab-zone" ...${handle}><div class="grab"></div></div>
       ${title ? html`<div class="sh-top row" ...${handle}><b class="grow">${title}</b><button class="small icn" aria-label=${t('common.close')} onClick=${onClose}><${Icon} name="close" size=${16}/></button></div>` : null}
       ${children}
@@ -131,11 +147,14 @@ export function SearchBox({ value, onInput, placeholder, autoFocus = false, righ
   </div>`;
 }
 
-/* Окно подтверждения */
-export function Confirm({ text, yes, onYes, onNo, danger }) {
-  return html`<div class="modal in"><div class="box">
+/* Окно подтверждения; no — подпись отказа, когда «Отмена» двусмысленна */
+export function Confirm({ text, yes, no, onYes, onNo, danger }) {
+  const ref = useRef(null);
+  useModalFocus(true, ref);
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onNo(); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
+  return html`<div class="modal in"><div class="box" ref=${ref} role="alertdialog" aria-modal="true" aria-label=${text} tabindex="-1">
     <p>${text}</p>
-    <div class="row"><button class="grow" onClick=${onNo}>${t('common.cancel')}</button><button class=${'grow ' + (danger ? 'danger' : 'primary')} onClick=${onYes}>${yes}</button></div>
+    <div class="row"><button class="grow" onClick=${onNo}>${no || t('common.cancel')}</button><button class=${'grow ' + (danger ? 'danger' : 'primary')} onClick=${onYes}>${yes}</button></div>
   </div></div>`;
 }
 
