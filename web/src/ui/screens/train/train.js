@@ -1,7 +1,7 @@
 /* Вкладка «Тренировка»: идущая тренировка, что делать сегодня (по расписанию шаблонов), быстрые действия,
    неделя, последние тренировки, запись кардио. С ?d=ГГГГ-ММ-ДД — тренировки за этот день. */
 import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '../../core.js';
-import { Page, Card, Sheet, Field, Toggle, List, Row } from '../../kit.js';
+import { Page, Sheet, Field, Toggle, List, Row } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
 import { buildSession, suggestPlan, planItems, sortLogs, workoutSummary, cardioExerciseId, previousSets, groupPlans } from '../../../domain/workout.js';

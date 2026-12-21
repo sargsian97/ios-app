@@ -2,6 +2,7 @@
 import { html, render, useApp, useData, useRoute, navigate, useEffect, useLayoutEffect, useState, AppCtx, takeScroll, todayYmd, useToday } from './core.js';
 import { Icon } from './icons.js';
 import { ToastHost } from './toast.js';
+import { CrashGuard } from './crash.js';
 import { useNow } from './train/timer.js';
 import { fmtClock } from './train/catalog.js';
 import { t } from '../i18n/index.js';
@@ -193,7 +194,7 @@ export function App() {
 
   const Screen = screenFor(path);
   let body;
-  if (Screen) body = html`<${Screen} route=${route}/>`;
+  if (Screen) body = html`<${CrashGuard} resetKey=${path}><${Screen} route=${route}/><//>`;
   else body = html`<div class="wrap"><div class="card pad"><h2>${t('common.notFound')}</h2><button class="primary" onClick=${() => navigate('/', { replace: true })}>${t('nav.dashboard')}</button></div></div>`;
 
   return html`<${Theme}/>
@@ -208,5 +209,5 @@ export function mountApp(el, ctx) {
   /* iOS включает :active только там, где есть обработчик касания, — без него кнопки не откликаются на палец */
   document.addEventListener('touchstart', () => {}, { passive: true });
   el.textContent = '';
-  render(html`<${AppCtx.Provider} value=${ctx}><${App}/><//>`, el);
+  render(html`<${AppCtx.Provider} value=${ctx}><${CrashGuard}><${App}/><//><//>`, el);
 }

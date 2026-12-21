@@ -6,6 +6,8 @@
    - clearFirst удаляет лишнее только после успешной записи и только то, что этот экземпляр видел сам.
    Списка коллекций у базы нет: берём встроенный список + документ-индекс _sys/collections. */
 
+import { t } from '../i18n/index.js';
+
 /* Все коллекции, которые пишет приложение (старый журнал + новая модель) */
 export const KNOWN_COLLECTIONS = [
   'workouts', 'body', 'templates', 'days', 'food', 'foods', 'settings', 'i18n',
@@ -21,6 +23,8 @@ const SYS = '_sys';
 const INDEX_ID = 'collections';
 export const MAX_DOC_BYTES = 256 * 1024;
 const PAGE = 1000;
+/* Паузы перед повторным чтением, если база отдала неподтверждённую копию (metadata.fromCache) */
+const CONFIRM_PAUSES = [600, 1500, 3000];
 /* Длинный id храним под хэшем, а настоящий id — в этом поле документа (при чтении убирается) */
 const ID_FIELD = '__journal_id';
 /* В каждом записанном документе — его сегмент пути: по нему читаем коллекции больше 1000 документов
@@ -124,11 +128,12 @@ async function retry(fn, { delay = 1 } = {}) {
   }
 }
 
-/* Простой пул: задачи по limit штук одновременно; первая ошибка — отказ (остальные дорабатывают) */
-async function pool(items, limit, fn) {
+/* Простой пул: задачи по limit штук одновременно; первая ошибка — отказ (остальные дорабатывают,
+   при stopOnError новые не начинаются) */
+async function pool(items, limit, fn, { stopOnError = false } = {}) {
   let i = 0, firstErr = null;
   async function worker() {
-    while (i < items.length) {
+    while (i < items.length && !(stopOnError && firstErr)) {
       const k = i++;
       try { await fn(items[k], k); } catch (e) { if (!firstErr) firstErr = e; }
     }
@@ -162,8 +167,23 @@ export function artifactBackend(db, opts = {}) {
     return p;
   }
 
+  /* Чтение, которому можно верить. Копия из кэша (fromCache) не значит ни «ничего нет», ни «это последнее»,
+     а set заменяет документ целиком — поэтому повторяем и в конце честно отказываем.
+     large(snap): коллекцию больше страницы база может так и не подтвердить — берём, но миграции не пишем. */
+  async function confirmed(read, large = () => false) {
+    for (let n = 0; ; n++) {
+      const snap = await retry(read, { delay: retryDelay });
+      if (!(snap && snap.metadata && snap.metadata.fromCache)) return snap;
+      if (n < CONFIRM_PAUSES.length) { await sleep(retryDelay * CONFIRM_PAUSES[n]); continue; }
+      if (large(snap)) { backend.unconfirmed = true; return snap; }
+      const err = new Error(t('data.unconfirmed'));
+      err.code = 'unconfirmed';
+      throw err;
+    }
+  }
+
   async function readIndex() {
-    const snap = await retry(() => db.collection(SYS).doc(INDEX_ID).get(), { delay: retryDelay });
+    const snap = await confirmed(() => db.collection(SYS).doc(INDEX_ID).get());
     const d = snap && snap.exists ? snap.data() : null;
     return d && Array.isArray(d.names) ? d.names.filter((n) => typeof n === 'string' && n) : [];
   }
@@ -188,7 +208,7 @@ export function artifactBackend(db, opts = {}) {
   async function readCollection(col) {
     const ref = db.collection(encodeCol(col));
     const docs = new Map();
-    const snap = await retry(() => ref.limit(PAGE).get(), { delay: retryDelay });
+    const snap = await confirmed(() => ref.limit(PAGE).get(), (s) => s.docs.length >= PAGE);
     snap.docs.forEach((d) => docs.set(d.id, d));
     if (snap.docs.length >= PAGE) {
       /* Дальше страницами по полю KEY (оно равно id документа, поэтому порядок тот же).
@@ -199,7 +219,7 @@ export function artifactBackend(db, opts = {}) {
       }
       let last = snap.docs[snap.docs.length - 1].id;
       for (;;) {
-        const page = await retry(() => ref.where(KEY, '>', last).orderBy(KEY).limit(PAGE).get(), { delay: retryDelay });
+        const page = await confirmed(() => ref.where(KEY, '>', last).orderBy(KEY).limit(PAGE).get(), () => true);
         page.docs.forEach((d) => { if (!docs.has(d.id)) docs.set(d.id, d); });
         if (page.docs.length < PAGE) break;
         const next = page.docs[page.docs.length - 1].id;
@@ -254,7 +274,10 @@ export function artifactBackend(db, opts = {}) {
   const backend = {
     kind: 'artifact',
     truncated: [],
+    unconfirmed: false,
     async load() {
+      backend.truncated.length = 0;
+      backend.unconfirmed = false;
       const indexed = await readIndex();
       indexed.forEach((n) => names.add(n));
       const cols = [...names];
@@ -264,8 +287,8 @@ export function artifactBackend(db, opts = {}) {
         try { rows = await readCollection(col); }
         catch (e) { throw wrapError(e, 'Не удалось прочитать коллекцию ' + col); }
         out.push(...rows);
-      });
-      known.clear();
+      }, { stopOnError: true });
+      /* не очищаем: пока шло повторное чтение, могли записаться новые документы (лишний путь удалить безвредно) */
       out.forEach((r) => known.set(r.path, { col: r.col, id: r.id }));
       return out;
     },

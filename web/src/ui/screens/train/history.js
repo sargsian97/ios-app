@@ -46,7 +46,7 @@ export function WorkoutHistory() {
   const logs = sortLogs(repos.workout.list());
   const months = [];
   logs.forEach((w) => { const m = w.date.slice(0, 7); let g = months[months.length - 1]; if (!g || g.m !== m) months.push(g = { m, items: [] }); g.items.push(w); });
-  return html`<${Page} title=${t('train.history')} icon="cal" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train" backLabel=${t('nav.train')}>
+  return html`<${Page} title=${t('train.history')} back="/train" backLabel=${t('nav.train')}>
     ${!logs.length ? html`<div class="card empty">${t('train.history.empty')}</div>` : null}
     ${months.map((g) => html`<div class="ltitle">${fmtDate(g.m + '-01', 'month')} · ${g.items.length} ${t('train.week.workouts', { count: g.items.length })}</div>
       <div class="list">${g.items.map((w) => html`<${LogRow} w=${w} byId=${cat.byId} units=${units}/>`)}</div>`)}
@@ -129,7 +129,7 @@ export function WorkoutLog({ route }) {
     startWorkout(app, { plan, date: todayYmd(), catalog: cat.byId });
   }
   const done = route.query.done === '1';
-  return html`<${Page} title=${w.name || t('train.session.untitled')} icon="train" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train/history" backLabel=${t('train.history')}
+  return html`<${Page} title=${w.name || t('train.session.untitled')} back="/train/history" backLabel=${t('train.history')}
       right=${html`<button class="small" onClick=${() => (edit ? finishEdit() : setEdit(true))}>${edit ? t('common.done') : t('common.edit')}</button>`}>
     ${done ? html`<div class="banner ok wk-saved"><${Icon} name="check"/>${t('train.log.saved')}</div>` : null}
     <div class="hint" style="margin:-6px 0 10px">${fmtDate(w.date, 'long')}${w.source === 'legacy' ? ' · ' + t('train.log.legacy') : ''}</div>
@@ -138,7 +138,7 @@ export function WorkoutLog({ route }) {
       <div><small>${t('train.sum.setsT')}</small><b>${sum.sets}</b></div>
       <div><small>${t('train.sum.volume')}</small><b>${sum.volumeKg ? fmtNum(Math.round(toDisplay('weight', sum.volumeKg, units))) : '—'}</b><em>${sum.volumeKg ? weightUnit(units) : ''}</em></div>
     </div>
-    ${records.length ? html`<${Card} title=${t('train.pr.title')} icon="target" color="#FF9F0A">
+    ${records.length ? html`<${Card} title=${t('train.pr.title')}>
       ${records.map((r) => html`<div class="kv"><span>${exName({ exerciseId: r.exerciseId }, cat.byId)} · ${recordLabel(r.kind)}</span><span><b>${fmtRecord(r.kind, r.value, units)}</b> <small class="hint">${t('train.pr.was', { v: fmtRecord(r.kind, r.prev, units) })}</small></span></div>`)}
     <//>` : null}
 
@@ -159,7 +159,7 @@ export function WorkoutLog({ route }) {
       <${Field} label=${t('train.session.notes')}><textarea value=${w.notes} onInput=${(ev) => upd({ notes: ev.currentTarget.value })}></textarea><//>
       <button class="danger" style="width:100%" onClick=${() => setAsk(true)}>${t('train.log.delete')}</button>
     </div>` : html`
-      ${w.notes ? html`<${Card} title=${t('train.session.notes')} icon="list" color="#8E8E93"><p class="about-p">${w.notes}</p><//>` : null}
+      ${w.notes ? html`<${Card} title=${t('train.session.notes')}><p class="about-p">${w.notes}</p><//>` : null}
       ${statsLine(w) ? html`<div class="hint" style="margin:0 4px 12px">${statsLine(w)}</div>` : null}
       <button class="wk-more" onClick=${repeat}>${t('train.log.repeat')}</button>`}
     ${ask ? html`<${Confirm} text=${t('train.log.deleteAsk')} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(null)} onYes=${async () => { setAsk(null); await repos.workout.remove(w.id); goBack('/train/history'); }}/>` : null}

@@ -71,7 +71,7 @@ export function GoalScreen() {
   const tdee = currentTdee(repos, w.last && w.last.trend, today, app);
 
   if (!goal && !program) {
-    return html`<${Page} title=${t('goal.title')} icon="target" color="linear-gradient(135deg,#5AB0FF,#0A84FF)" back="/more" backLabel=${t('nav.more')}>
+    return html`<${Page} title=${t('goal.title')} back="/more" backLabel=${t('nav.more')}>
       <div class="card pad welcome"><h2>${t('goal.none.title')}</h2><p class="hint">${t('goal.none.text')}</p>
         <button class="primary" style="width:100%" onClick=${() => navigate('/onboarding')}>${t('goal.none.go')}</button></div>
     <//>`;
@@ -95,8 +95,8 @@ export function GoalScreen() {
     setMsg(t('goal.recomputed', { k: energy.fmt(plan.daily.kcal), u: energy.unit }) + (plan.warnings.length ? ' ' + plan.warnings.map(warnLabel).join(' ') : ''));
   }
 
-  return html`<${Page} title=${t('goal.title')} icon="target" color="linear-gradient(135deg,#5AB0FF,#0A84FF)" back="/more" backLabel=${t('nav.more')}>
-    ${goal ? html`<${Card} title=${t('goal.current')} icon="target" color="var(--k-plan)">
+  return html`<${Page} title=${t('goal.title')} back="/more" backLabel=${t('nav.more')}>
+    ${goal ? html`<${Card} title=${t('goal.current')}>
       <div class="kv"><span>${t('goal.type')}</span><span>${t(GOAL_T[goal.type])}</span></div>
       <div class="kv"><span>${t('goal.weights')}</span><span>${dw(goal.startWeightKg)} → ${dw(goal.targetWeightKg)} ${wu}</span></div>
       ${goal.type !== 'maintain' ? html`<div class="kv"><span>${t('goal.rate')}</span><span>${fmtNum(goal.ratePctPerWeek || 0, 2)} % · ${goal.startWeightKg ? fmtNum(toDisplay('weight', goal.startWeightKg * (goal.ratePctPerWeek || 0) / 100, units), 2) + ' ' + wu : ''}</span></div>
@@ -106,7 +106,7 @@ export function GoalScreen() {
       <button class="small" style="margin-top:12px" onClick=${() => setSheet({ kind: 'goal' })}>${t('goal.edit')}</button>
     <//>` : null}
 
-    ${program ? html`<${Card} title=${t('goal.program')} icon="food" color="var(--k-food)">
+    ${program ? html`<${Card} title=${t('goal.program')}>
       <div class="kv"><span>${t('goal.style')}</span><span>${t(STYLE_T[program.style])}</span></div>
       ${program.style !== 'manual' ? html`<div class="kv"><span>${t('ob.diet')}</span><span>${t({ balanced: 'ob.diet.balancedFull', low_fat: 'ob.diet.lowFatFull', low_carb: 'ob.diet.lowCarbFull', keto: 'ob.diet.ketoFull' }[program.dietType])}</span></div>
         <div class="kv"><span>${t('ob.protein')}</span><span>${t({ low: 'ob.protein.low', moderate: 'ob.protein.moderateFull', high: 'ob.protein.high', very_high: 'ob.protein.veryHighFull' }[program.proteinLevel])}</span></div>

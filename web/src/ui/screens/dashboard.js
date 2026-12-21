@@ -107,7 +107,7 @@ export function Dashboard() {
       <button class="ghost" aria-label=${t('more.history')} onClick=${() => navigate('/more/history')}><${Icon} name="cal"/></button>
     </div>
     <${ImportCard}/>
-    ${!profile.onboardedAt ? html`<${Card} cls="welcome" title=${t('dash.setup.title')} icon="target" color="var(--k-plan)">
+    ${!profile.onboardedAt ? html`<${Card} cls="welcome" title=${t('dash.setup.title')}>
       <div class="hint" style="margin:0 0 12px">${t('dash.setup.text')}</div>
       <button class="primary" style="width:100%" onClick=${() => navigate('/onboarding')}>${t('dash.setup.go')}</button>
     <//>` : null}

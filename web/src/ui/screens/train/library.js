@@ -6,10 +6,10 @@ import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
 import { filterExercises, guessFromName, MUSCLE_GROUPS } from '../../../domain/exercises.js';
 import { bests, sortLogs } from '../../../domain/workout.js';
-import { MUSCLES, PATTERNS, METRICS, EX_TYPES, EQUIPMENT_KEYS } from '../../../data/models/workout.js';
+import { PATTERNS, METRICS, EX_TYPES, EQUIPMENT_KEYS } from '../../../data/models/workout.js';
 import { uid } from '../../../data/ids.js';
 import { loadGuides } from '../../../services/exercise-library.js';
-import { useCatalog, muscleLabel, groupLabel, equipLabel, typeLabel, categoryLabel, patternLabel, regionLabel, lateralityLabel, levelLabel, metricLabel, fmtSet, recordLabel } from '../../train/catalog.js';
+import { useCatalog, muscleLabel, equipLabel, typeLabel, categoryLabel, patternLabel, regionLabel, lateralityLabel, levelLabel, metricLabel, fmtSet, recordLabel } from '../../train/catalog.js';
 import { useExerciseSearch, SearchFilters, ExerciseRow } from '../../train/picker.js';
 import { MuscleMap } from '../../train/muscle-map.js';
 import { NumIn } from '../../train/inputs.js';
@@ -27,7 +27,7 @@ export function ExerciseLibrary() {
   const [limit, setLimit] = useState(80);
   const rows = source === 'archived' ? filterExercises(s.cat.list, { archived: 'only' }).filter((e) => !s.q || e.name.toLowerCase().includes(s.q.toLowerCase()))
     : source ? filterExercises(s.results, { source }) : s.results;
-  return html`<${Page} title=${t('train.lib.title')} icon="search" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train" backLabel=${t('nav.train')}
+  return html`<${Page} title=${t('train.lib.title')} back="/train" backLabel=${t('nav.train')}
       right=${html`<button class="small icn" aria-label=${t('train.lib.new')} onClick=${() => navigate('/train/exercise-edit/new')}><${Icon} name="plus"/></button>`}>
     <${SearchFilters} s=${s}/>
     <div class="pills" role="radiogroup">${[['', 'train.lib.all'], ['mine', 'train.lib.mineTab'], ['library', 'train.lib.builtIn'], ['archived', 'train.lib.archived']].map(([k, l]) => html`<button role="radio" aria-checked=${source === k} class=${'pill sm' + (source === k ? ' on' : '')} onClick=${() => setSource(k)}>${t(l)}</button>`)}</div>
@@ -121,7 +121,7 @@ export function ExerciseCard({ route }) {
     </div>
     <${LoadSettings} e=${e} cfg=${cfg} saveCfg=${saveCfg}/>
 
-    ${e.instructions ? html`<${Card} title=${t('train.ex.howto')} icon="info" color="var(--k-plan)"><p class="about-p">${e.instructions}</p><//>` : null}
+    ${e.instructions ? html`<${Card} title=${t('train.ex.howto')}><p class="about-p">${e.instructions}</p><//>` : null}
     ${e.source === 'library' ? html`<details class="card pad wk-guide"><summary>${t('train.ex.guide')}</summary>
       ${guide == null ? html`<div class="hint">${t('train.lib.loading')}</div>` : guide.length ? html`<ol lang="en">${guide.map((g) => html`<li>${g}</li>`)}</ol>` : html`<div class="hint">${t('train.ex.noGuide')}</div>`}
       <div class="hint">${t('train.ex.guideSource')}</div>
@@ -213,7 +213,7 @@ function LoadSettings({ e, cfg, saveCfg }) {
   const fmtW = (kg) => fmtNum(Math.round(toDisplay('weight', kg, units) * 100) / 100, 2);
   const preview = avail && avail.length ? avail.slice(0, 8).map(fmtW).join(' · ') + (avail.length > 8 ? ' … ' + fmtW(avail[avail.length - 1]) : '') + ' ' + weightUnit(units) : t('train.load.any');
   if (e.type === 'cardio') return null;
-  return html`<${Card} title=${t('train.load.title')} icon="plate" color="var(--k-str)">
+  return html`<${Card} title=${t('train.load.title')}>
     ${gym ? html`<div class="hint" style="margin-top:0">${t('train.load.gym', { name: gym.name })}</div>` : html`<div class="hint" style="margin-top:0">${t('train.load.noGym')}</div>`}
     ${gym && kind === 'barbell' && (gym.bars || []).length ? html`<div class="lbl">${t('train.load.bar')}</div>
       <div class="wk-chips pick">${gym.bars.map((b) => html`<button class=${'chip' + (barFor(e, gym, c).id === b.id ? ' on' : '')} onClick=${() => saveCfg({ barId: b.id })}>${barLabel(b.name)} · ${fmtW(b.weight)}</button>`)}</div>` : null}

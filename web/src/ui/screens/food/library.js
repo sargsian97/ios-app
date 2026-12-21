@@ -1,8 +1,8 @@
 /* Мои продукты, избранное, настройки дневника и данные по дням. */
 import { html, useApp, useData, useState, navigate, todayYmd } from '../../core.js';
-import { Page, Card, List, Row, Segmented, Toggle, Field } from '../../kit.js';
+import { Page, Card, Segmented, Toggle, Field } from '../../kit.js';
 import { Icon } from '../../icons.js';
-import { t, fmtNum, fmtDate } from '../../../i18n/index.js';
+import { t, fmtDate } from '../../../i18n/index.js';
 import { useEnergy, per100Text, perText, addDays } from '../../food/parts.js';
 import { sourceLabel } from '../../food/labels.js';
 import { dayTotals } from '../../../domain/nutrition.js';
@@ -42,7 +42,7 @@ export function FoodSettings() {
   const hours = Array.from({ length: 24 }, (_, h) => h);
   const setTl = (patch) => repos.dietProfile.update({ timeline: Object.assign({}, tl, patch) });
   return html`<${Page} title=${t('food.settings')} back="/food" backLabel=${t('nav.food')}>
-    <${Card} title=${t('food.set.view')} icon="list" color="var(--k-plan)">
+    <${Card} title=${t('food.set.view')}>
       <${Segmented} value=${dp.diaryView} onChange=${(v) => repos.dietProfile.update({ diaryView: v })} options=${[['timeline', t('food.view.timeline')], ['classic', t('food.view.classic')]]}/>
       <div class="grid2" style="margin-top:14px">
         <${Field} label=${t('food.set.from')}><select value=${tl.startHour} onChange=${(e) => setTl({ startHour: Number(e.currentTarget.value) })}>${hours.map((h) => html`<option value=${h}>${String(h).padStart(2, '0')}:00</option>`)}</select><//>
@@ -50,7 +50,7 @@ export function FoodSettings() {
       </div>
       <div style="margin-top:14px"><${Toggle} on=${tl.hideEmpty} onChange=${(v) => setTl({ hideEmpty: v })} label=${t('food.set.hideEmpty')} hint=${t('food.set.hideEmptyHint')}/></div>
     <//>
-    <${Card} title=${t('food.set.banner')} icon="target" color="var(--k-food)">
+    <${Card} title=${t('food.set.banner')}>
       <${Segmented} value=${dp.banner === 'eaten' ? 'eaten' : 'left'} onChange=${(v) => repos.dietProfile.update({ banner: v })} options=${[['left', t('food.set.b.left')], ['eaten', t('food.set.b.eaten')]]}/>
       <div style="margin-top:12px"><${Toggle} on=${dp.showOverages} onChange=${(v) => repos.dietProfile.update({ showOverages: v })} label=${t('food.set.overages')} hint=${t('food.set.overagesHint')}/></div>
     <//>

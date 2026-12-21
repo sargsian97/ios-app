@@ -68,8 +68,8 @@ export function FoodAdd({ route }) {
   const { repos, store } = app;
   useData(['foodItems', 'recipes', 'favorites', 'foodEntries']);
   const energy = useEnergy();
-  const p = usePlate();
   const date = route.query.d || todayYmd();
+  const p = usePlate(date); /* у каждого дня своя тарелка */
   const today = date === todayYmd();
   const now = today ? nowTime() : null;
   const meal0 = route.query.m && MEAL_KEY[route.query.m] ? route.query.m : mealOf({ time: route.query.t || now || '12:00' });

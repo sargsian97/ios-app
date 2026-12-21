@@ -39,7 +39,7 @@ test('i18n: подписи всех нутриентов', async () => {
 test('i18n: ключи, собранные из частей, есть в каталоге', () => {
   const keys = [];
   ['all', 'fav', 'history', 'mine', 'recipes'].forEach((k) => keys.push('food.tab.' + k));
-  ['scan', 'new'].forEach((k) => keys.push('food.sc.' + k));
+  ['scan'].forEach((k) => keys.push('food.sc.' + k));
   ['b', 'l', 'd', 's'].forEach((k) => keys.push('food.meal.' + k));
   ['day', 'week', 'month'].forEach((k) => keys.push('ai.period.' + k));
   ['no_key', 'limit', 'cancelled', 'bad_key', 'no_credit', 'network', 'rate_limited', 'invalid_json', 'image_rejected', 'refused', 'not_granted', 'unsure', 'no_name', 'other'].forEach((k) => keys.push('ai.err.' + k));
@@ -75,8 +75,7 @@ test('i18n: подписи тренировок — для всех значен
   [0, 1, 2, 3, 4, 5, 6].forEach((k) => keys.push('wd.s.' + k));
   ['left', 'right'].forEach((k) => keys.push('side.s.' + k));
   ['compound', 'isolation', 'sides', 'warmup', 'exercises'].forEach((k) => keys.push('train.set.rest.' + k));
-  ['cardio', 'library', 'plans', 'history'].forEach((k) => keys.push('train.act.' + k));
-  ['avgHr', 'maxHr', 'kcalWatch', 'kcal', 'steps'].forEach((k) => keys.push('train.stats.' + k));
+  ['cardioLog', 'library', 'levels'].forEach((k) => keys.push('train.act.' + k));
   ['min', 'km', 'mi', 'speed', 'incline', 'avgHr', 'maxHr', 'kcalWatch', 'kcal', 'steps'].forEach((k) => keys.push('cardio.' + k));
   const G = await import('../web/src/domain/gym.js');
   G.EQUIPMENT_CATEGORIES.forEach(([c]) => keys.push('gym.cat.' + c));
@@ -84,8 +83,6 @@ test('i18n: подписи тренировок — для всех значен
   Object.values(G.GYM_TEMPLATES).forEach((tp) => { tp.bars.forEach((b) => keys.push('gym.bar.' + b.name)); tp.stacks.forEach((x) => keys.push('gym.stack.' + x.name)); });
   ['min', 'max', 'step'].forEach((k) => keys.push('gym.' + k));
   ['baseKcal', 'trainKcal', 'gymSteps', 'kcalPer1000Steps', 'corrPct', 'offsetKcal', 'proteinG', 'fatG', 'fiberG', 'stepLenM'].forEach((k) => keys.push('tdee.journal.' + k));
-  ['plates', 'gyms'].forEach((k) => keys.push('train.act.' + k));
-  ['levels', 'programs'].forEach((k) => keys.push('train.act.' + k));
   const P = await import('../web/src/domain/training-program.js');
   P.SPLIT_KEYS.forEach((k) => { keys.push('prog.split.' + k); keys.push('prog.splitHint.' + k); });
   Object.keys(P.DAY_TYPES).forEach((k) => keys.push('prog.day.' + k));

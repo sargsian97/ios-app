@@ -32,7 +32,7 @@ export function Expenditure() {
   const avgP = ex ? periodAverages(ex.balance, { from, to: addDays(today, -1) }) : null;
   const cur = ex && ex.current;
 
-  return html`<${Page} title=${t('tdee.title')} icon="flame" color="linear-gradient(135deg,#FFB340,#FF9500)" back="/more" backLabel=${t('nav.more')}>
+  return html`<${Page} title=${t('tdee.title')} back="/more" backLabel=${t('nav.more')}>
     ${!ex ? html`<div class="card pad welcome"><h2>${t('tdee.none.title')}</h2><p class="hint">${t('tdee.none.text')}</p></div>` : html`
     <div class="card pad whero">
       <div class="rl">${t('tdee.current')}</div>
@@ -47,7 +47,7 @@ export function Expenditure() {
         { key: 'tdee', label: t('tdee.series'), kind: 'line', color: 'var(--k-burn)', points: series.map((r) => ({ x: r.date, y: energy.num(r.tdee) })) }
       ].concat(series.some((r) => r.status === 'hold') ? [{ key: 'hold', label: t('tdee.holdMark'), kind: 'squares', color: 'var(--muted)', points: series.filter((r) => r.status === 'hold').map((r) => ({ x: r.date, y: energy.num(r.tdee) })) }] : [])} digits=${0} unit=${energy.unit} ariaLabel=${t('tdee.chartAria')} empty=${t('body.chartEmpty')}/>
     </div>
-    <${Card} title=${t('tdee.balance')} icon="cal" color="var(--k-cal)">
+    <${Card} title=${t('tdee.balance')}>
       ${[[t('tdee.week'), avg7], [t('tdee.period'), avgP]].map(([label, a]) => html`<div class="ltitle tdee-p">${label}</div>
         ${a && a.days ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${energy.fmt(a.intake)} ${energy.unit}</span></div>
           <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${energy.fmt(a.tdee)} ${energy.unit}</span></div>
@@ -55,11 +55,11 @@ export function Expenditure() {
           <div class="hint">${t('tdee.daysCounted', { count: a.days })}</div>` : html`<div class="hint">${t('tdee.noDays')}</div>`}`)}
     <//>`}
     <${EnergyBalance} today=${today}/>
-    <${Card} title=${t('tdee.how')} icon="info" color="var(--k-plan)">
+    <${Card} title=${t('tdee.how')}>
       <p class="about-p">${t('tdee.howText')}</p>
       <div class="hint">${t('tdee.howRules')}</div>
     <//>
-    <${Card} title=${t('tdee.settings')} icon="gear" color="#8E8E93">
+    <${Card} title=${t('tdee.settings')}>
       <${Segmented} value=${dp.tdeeMode} onChange=${(v) => repos.dietProfile.update({ tdeeMode: v })} options=${[['adaptive', t('tdee.mode.adaptive')], ['fixed', t('tdee.mode.fixed')]]}/>
       ${dp.tdeeMode === 'fixed' ? html`<div style="margin-top:12px"><${Field} label=${t('tdee.fixedValue')}>
         <input inputmode="numeric" value=${fixed ?? (dp.fixedTdee || '')} onInput=${(e) => setFixed(e.currentTarget.value)} onBlur=${() => { if (fixed != null) { const n = Math.round(Number(fixed)); if (n >= 500 && n <= 10000) repos.dietProfile.update({ fixedTdee: n }); setFixed(null); } }}/><//></div>` : null}

@@ -83,7 +83,7 @@ export function RecipeEditor({ route }) {
         <${Field} label=${t('food.recipe.cook')}><input inputmode="numeric" value=${d.cookMinutes} onInput=${(e) => set({ cookMinutes: e.currentTarget.value })}/><//>
       </div>
     <//>
-    <${Card} title=${t('food.recipe.ingredients')} icon="food" color="var(--k-food)">
+    <${Card} title=${t('food.recipe.ingredients')}>
       ${d.ingredients.map((i, k) => html`<div class="row ingr">
         <span class="grow"><b>${i.name}</b>${i.ref && i.ref.kind === 'recipe' ? html` <span class="lbadge">${t('food.recipe.badge')}</span>` : null}${resolve(i.ref.kind, i.ref.id) ? null : html` <span class="lbadge">${t('food.recipe.missing')}</span>`}</span>
         <input class="gin" inputmode="decimal" value=${i.amount} aria-label=${t('food.grams')} onInput=${(e) => set({ ingredients: d.ingredients.map((x, j) => (j === k ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/><span class="gu">${unitName(i.ref.kind === 'food' ? baseUnit(repos.food.get(i.ref.id)) : 'g')}</span>
@@ -91,7 +91,7 @@ export function RecipeEditor({ route }) {
       </div>`)}
       <button class="small" onClick=${() => setPick(true)}>${t('food.recipe.addIngredient')}</button>
     <//>
-    <${Card} title=${t('food.recipe.totals')} icon="flame" color="var(--k-burn)">
+    <${Card} title=${t('food.recipe.totals')}>
       ${cycle ? html`<div class="banner warnb">${t('food.recipe.cycle')}</div>` : null}
       <div class="kv"><span>${t('food.recipe.total')}</span><span>${energy.fmt(totals.nutrients.kcal || 0)} ${energy.unit}</span></div>
       <div class="kv"><span>${t('food.recipe.oneServing')}</span><span>${energy.fmt(perServing.kcal || 0)} ${energy.unit}</span></div>
@@ -99,7 +99,7 @@ export function RecipeEditor({ route }) {
       ${per100.kcal != null ? html`<div class="kv"><span>${t('food.per100')}</span><span>${energy.fmt(per100.kcal)} ${energy.unit}</span></div>` : totals.unweighed ? html`<div class="hint">${t('food.recipe.unweighed')}</div>` : null}
       ${totals.missing.length ? html`<div class="hint warn">${t('food.recipe.missingList', { list: totals.missing.join(', ') })}</div>` : null}
     <//>
-    <${Card} title=${t('food.recipe.steps')} icon="list" color="var(--k-plan)">
+    <${Card} title=${t('food.recipe.steps')}>
       <textarea rows="6" placeholder=${t('food.recipe.stepsPh')} value=${d.steps} onInput=${(e) => set({ steps: e.currentTarget.value })}></textarea>
       <div style="margin-top:10px"><${Field} label=${t('food.recipe.source')}><input type="url" value=${d.sourceUrl} onInput=${(e) => set({ sourceUrl: e.currentTarget.value })}/><//></div>
       <div class="soonrow" style="margin-top:10px"><span>${t('food.recipe.importUrl')}</span><span class="soon">${t('common.soon')}</span></div>

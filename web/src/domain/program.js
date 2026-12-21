@@ -1,6 +1,6 @@
 /* Программа питания: стартовая оценка расхода, цели на дни недели (coached / collaborative / manual),
    дата достижения цели. Только чистые функции поверх слоя расчётов. */
-import { ageOn, leanMass, bmr, initialTdee, calorieTarget, macroTargets, weeklyDistribution, dayTargets, smoothTarget, KCAL_PER_G } from './calc/index.js';
+import { ageOn, leanMass, bmr, initialTdee, calorieTarget, weeklyDistribution, dayTargets, smoothTarget, KCAL_PER_G } from './calc/index.js';
 import { addDays } from './calc/dates.js';
 
 /* Стартовая оценка: { ageYears, bmr: { kcal, method }, factor, tdee, leanMassKg } */

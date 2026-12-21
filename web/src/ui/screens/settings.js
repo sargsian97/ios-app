@@ -14,13 +14,13 @@ export function Settings() {
   const setU = (k, v) => repos.profile.update({ units: { ...u, [k]: v } });
   const same = (a) => Object.keys(a).every((k) => a[k] === u[k]);
 
-  return html`<${Page} title=${t('settings.title')} icon="gear" color="linear-gradient(135deg,#A1A1AA,#636366)" back="/more" backLabel=${t('nav.more')}>
-    <${Card} title=${t('settings.look')} icon="sun" color="var(--k-steps)">
+  return html`<${Page} title=${t('settings.title')} back="/more" backLabel=${t('nav.more')}>
+    <${Card} title=${t('settings.look')}>
       <${Segmented} value=${p.theme} onChange=${(v) => repos.profile.update({ theme: v })}
         options=${[['system', t('settings.theme.system')], ['light', t('settings.theme.light')], ['dark', t('settings.theme.dark')]]}/>
     <//>
 
-    <${Card} title=${t('settings.units')} icon="ruler" color="var(--k-plan)">
+    <${Card} title=${t('settings.units')}>
       <div class="pills" style="margin:0 0 6px">
         <button class=${'pill' + (same(DEFAULT_UNITS) ? ' on' : '')} onClick=${() => repos.profile.update({ units: { ...DEFAULT_UNITS } })}>${t('settings.units.metric')}</button>
         <button class=${'pill' + (same(IMPERIAL) ? ' on' : '')} onClick=${() => repos.profile.update({ units: { ...IMPERIAL } })}>${t('settings.units.imperial')}</button>
@@ -42,7 +42,7 @@ export function Settings() {
 
 /* Отдельный экран резервной копии (из «Ещё» и напоминания на «Сегодня») */
 export function BackupPage() {
-  return html`<${Page} title=${t('backup.title')} icon="save" color="linear-gradient(135deg,#5BE7DA,#14B8A6)" back="/more" backLabel=${t('nav.more')}>
+  return html`<${Page} title=${t('backup.title')} back="/more" backLabel=${t('nav.more')}>
     <${ImportCard}/>
     <${BackupCard}/>
     <div class="hint">${t('backup.pageHint')}</div>

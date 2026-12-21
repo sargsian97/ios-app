@@ -176,27 +176,27 @@ export function ProgramGenerator() {
   }
 
   return html`<${Page} title=${t('prog.new')} back="/train/programs" backLabel=${t('prog.title')}>
-    <${Card} title=${t('prog.goalTitle')} icon="target" color="var(--k-str)">
+    <${Card} title=${t('prog.goalTitle')}>
       <${Pills} value=${o.goal} onChange=${(v) => set({ goal: v })} options=${GOALS.map((g) => [g, goalLabel(g)])}/>
       <div style="margin-top:10px"><${Pills} label=${t('prog.expTitle')} value=${o.experience} onChange=${(v) => set({ experience: v })} options=${EXPERIENCE.map((g) => [g, expLabel(g)])}/></div>
     <//>
-    <${Card} title=${t('prog.schedule')} icon="cal" color="var(--k-str)">
+    <${Card} title=${t('prog.schedule')}>
       <${Pills} label=${t('prog.days')} value=${o.days} onChange=${(v) => set({ days: v, split: splitsFor(v)[0] })} options=${[2, 3, 4, 5, 6].map((d) => [d, String(d)])}/>
       <div style="margin-top:10px"><${Pills} label=${t('prog.minutes')} value=${o.minutes} onChange=${(v) => set({ minutes: v })} options=${MINUTES.map((m) => [m, String(m)])}/></div>
       ${gyms.length ? html`<div class="lbl" style="margin-top:10px">${t('prog.gym')}</div>
         <div class="wk-chips pick">${gyms.map((g) => html`<button class=${'chip' + (o.gymId === g.id ? ' on' : '')} onClick=${() => set({ gymId: g.id })}>${g.name}</button>`)}<button class=${'chip' + (!o.gymId ? ' on' : '')} onClick=${() => set({ gymId: null })}>${t('prog.anyGym')}</button></div>` : html`<div class="hint">${t('prog.noGym')}</div>`}
     <//>
-    <${Card} title=${t('prog.splitTitle')} icon="list" color="var(--k-str)">
+    <${Card} title=${t('prog.splitTitle')}>
       <div class="list prog-splits" role="radiogroup">${splits.map((k) => html`<button class=${'lrow' + (o.split === k ? ' on' : '')} role="radio" aria-checked=${o.split === k} type="button" onClick=${() => set({ split: k })}>
         <span class="ltext"><span class="ll">${splitLabel(k)}</span><span class="ls">${splitHint(k)}</span></span>${o.split === k ? html`<${Icon} name="check"/>` : null}</button>`)}</div>
     <//>
-    <${Card} title=${t('prog.focus')} icon="up" color="var(--k-str)">
+    <${Card} title=${t('prog.focus')}>
       <div class="wk-chips pick prog-focus">${PRIORITY_MUSCLES.map((m) => html`<button class=${'chip' + (o.priorities[m] === 'more' ? ' on' : o.priorities[m] === 'less' ? ' less' : '')} onClick=${() => cyclePriority(m)}>${o.priorities[m] === 'more' ? '+ ' : o.priorities[m] === 'less' ? '− ' : ''}${muscleLabel(m)}</button>`)}</div>
       <div class="hint">${t('prog.focusHint')}</div>
       <div class="lbl" style="margin-top:10px">${t('prog.exclude')}</div>
       <div class="wk-chips">${o.exclude.map((id) => html`<button class="chip on" aria-label=${t('prog.unexclude')} onClick=${() => set({ exclude: o.exclude.filter((x) => x !== id) })}>${(cat.byId[id] || { name: id }).name} ×</button>`)}<button class="chip" onClick=${() => setPicker({ exclude: true })}>+ ${t('prog.addExclude')}</button></div>
     <//>
-    <${Card} title=${t('prog.periodTitle')} icon="timer" color="var(--k-str)">
+    <${Card} title=${t('prog.periodTitle')}>
       <${Pills} value=${o.periodization} onChange=${(v) => set({ periodization: v })} options=${['none', 'linear', 'reverse', 'undulating'].map((k) => [k, perLabel(k)])}/>
       <div class="hint">${perHint(o.periodization)}</div>
       <div style="margin-top:10px"><${Pills} label=${t('prog.deloadTitle')} value=${o.deload} onChange=${(v) => set({ deload: v })} options=${['none', 'start', 'end'].map((k) => [k, dlLabel(k)])}/></div>

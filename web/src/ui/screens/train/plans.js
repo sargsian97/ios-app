@@ -1,13 +1,13 @@
 /* Шаблоны тренировок: список, редактор (упражнения с целями: подходы, повторы или время, вес, RIR, отдых,
    суперсеты, варианты), день недели, запуск. Полный конструктор программ — этап 9. */
 import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd } from '../../core.js';
-import { Page, Confirm, Field, Sheet } from '../../kit.js';
+import { Page, Confirm, Field } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t } from '../../../i18n/index.js';
 import { planItems, groupPlans } from '../../../domain/workout.js';
 import { toDisplay, fromDisplay } from '../../../domain/units.js';
 import { uid } from '../../../data/ids.js';
-import { useCatalog, wdLabel, wdShort, weightUnit, fmtClock } from '../../train/catalog.js';
+import { useCatalog, wdLabel, wdShort, weightUnit } from '../../train/catalog.js';
 import { ExercisePicker } from '../../train/picker.js';
 import { NumIn, useAutosave } from '../../train/inputs.js';
 import { startWorkout, sortPlans } from './train.js';
@@ -27,7 +27,7 @@ export function PlanList({ route }) {
     <span class="lico" style="--cc:var(--k-str)"><span class="wk-wd">${p.weekday != null ? wdShort(p.weekday) : '—'}</span></span>
     <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${planItems(p).slice(0, 4).map((it) => (cat.byId[it.exerciseId] && !(it.alternatives || []).length ? cat.byId[it.exerciseId].name : it.name)).join(' · ')}</span></span>
     <span class="lv">${planItems(p).length}</span></button>`;
-  return html`<${Page} title=${t('train.plans')} icon="list" color="linear-gradient(135deg,#5AC8FA,#007AFF)" back=${fromMore ? '/more' : '/train'} backLabel=${fromMore ? t('nav.more') : t('nav.train')}
+  return html`<${Page} title=${t('train.plans')} back=${fromMore ? '/more' : '/train'} backLabel=${fromMore ? t('nav.more') : t('nav.train')}
       right=${html`<button class="small icn" aria-label=${t('train.plan.new')} onClick=${() => navigate('/train/plan/new')}><${Icon} name="plus"/></button>`}>
     <div class="pills" role="radiogroup">${[[false, 'train.plan.active'], [true, 'train.lib.archived']].map(([v, l]) => html`<button role="radio" aria-checked=${archived === v} class=${'pill sm' + (archived === v ? ' on' : '')} onClick=${() => setArchived(v)}>${t(l)}</button>`)}</div>
     ${groups.map((g) => html`${titled ? html`<div class="ltitle">${g.programId ? t('train.plan.ofProgram', { name: g.name }) : t('train.plan.own')}</div>` : null}

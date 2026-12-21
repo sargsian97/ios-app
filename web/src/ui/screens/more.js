@@ -75,7 +75,7 @@ const size = (b) => (b >= 1073741824 ? t('about.gb', { v: fmtNum(Math.round(b / 
 
 export function About() {
   const info = useStorageInfo();
-  return html`<${Page} title=${t('about.title')} icon="info" color="linear-gradient(135deg,#5BE7DA,#14B8A6)" back="/more" backLabel=${t('nav.more')}>
+  return html`<${Page} title=${t('about.title')} back="/more" backLabel=${t('nav.more')}>
     <div class="card pad">
       <p class="about-p">${t('about.text')}</p>
       <div class="kv"><span>${t('about.version')}</span><span>${APP_VERSION}</span></div>

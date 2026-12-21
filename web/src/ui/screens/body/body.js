@@ -167,7 +167,7 @@ export function Body({ route }) {
       <${PhotoThumbs} limit=${4}/>
     </div>
 
-    <${Card} title=${t('body.fat')} icon="target" color="var(--k-body)">
+    <${Card} title=${t('body.fat')}>
       <div class="kv"><span>${t('body.fat.manual')}</span><span>${manualFat ? fmtNum(manualFat.value, 1) + ' % · ' + fmtDate(manualFat.date) : '—'}</span></div>
       <div class="kv"><span>${t('body.fat.estimate')}</span><span>${est ? '≈ ' + fmtNum(est.pct, 1) + ' %' : '—'}</span></div>
       ${est ? html`<div class="hint">${t('body.fat.methods', { list: est.methods.map((m) => fatMethodLabel(m.method) + ' ' + fmtNum(m.pct, 1)).join(' · ') })}</div>` : html`<div class="hint">${t('body.fat.need')}</div>`}
@@ -176,7 +176,7 @@ export function Body({ route }) {
       <div class="hint">${t('body.ratio.hint')}</div>
     <//>
 
-    ${showCycle ? html`<${Card} title=${t('body.cycle')} icon="heart" color="#FF2D55">
+    ${showCycle ? html`<${Card} title=${t('body.cycle')}>
       ${cyc && cyc.known ? html`<div class="kv"><span>${t('body.cycle.day')}</span><span>${cyc.cycleDay}${cyc.inPeriod ? ' · ' + t('body.cycle.inPeriod') : ''}</span></div>
         <div class="kv"><span>${t('body.cycle.next')}</span><span>${fmtDate(cyc.nextStart)}</span></div>
         <div class="kv"><span>${t('body.cycle.avg')}</span><span>${t('body.cycle.days', { count: cyc.avgLength })}</span></div>`

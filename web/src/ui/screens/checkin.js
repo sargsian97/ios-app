@@ -182,12 +182,12 @@ export function CheckinSettings() {
   const setMod = (id, on) => repos.moduleStatus.save(Object.assign({}, st[id] || { id }, { id, enabled: on }));
   const history = repos.checkIn.list().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   return html`<${Page} title=${t('ci.settings')} back="/more/goal" backLabel=${t('goal.title')}>
-    <${Card} title=${t('ci.day')} icon="cal" color="var(--k-plan)">
+    <${Card} title=${t('ci.day')}>
       <${Segmented} value=${dp.checkInWeekday} onChange=${(v) => repos.dietProfile.update({ checkInWeekday: v })} options=${WD.map((k, i) => [i, t(k)])}/>
       <div class="hint">${!s.program ? t('ci.noProgram') : s.due ? t('ci.dueNow') : s.next ? t('ci.next', { d: fmtDate(s.next, 'long') }) : ''}</div>
       ${s.program ? html`<button class=${s.due ? 'primary' : ''} style="width:100%;margin-top:12px" onClick=${() => navigate('/checkin')}>${t('ci.now')}</button>` : null}
     <//>
-    <${Card} title=${t('ci.modules')} icon="list" color="#14B8A6">
+    <${Card} title=${t('ci.modules')}>
       ${CHECKIN_MODULES.filter((id) => id !== 'notices').map((id) => html`<div style="margin-bottom:12px"><${Toggle} on=${!st[id] || st[id].enabled !== false} onChange=${(v) => setMod(id, v)} label=${t(MOD_T[id])}/></div>`)}
     <//>
     ${history.length ? html`<${List} title=${t('ci.history')}>${history.map((c) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(c.date, 'full')}</span>

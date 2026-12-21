@@ -77,7 +77,7 @@ export function History({ route }) {
   }
   const pick = (d) => { setSel(d); navigate('/more/history?d=' + d, { replace: true }); };
 
-  return html`<${Page} title=${t('hist.title')} icon="cal" color="linear-gradient(135deg,#5BE7DA,#14B8A6)" back="/more" backLabel=${t('nav.more')}>
+  return html`<${Page} title=${t('hist.title')} back="/more" backLabel=${t('nav.more')}>
     <div class="card pad hist-cal">
       <div class="calh">
         <div class="calt">${fmtDate(first, 'month')}</div>
@@ -133,7 +133,7 @@ export function History({ route }) {
       ${entries.length || logs.length || steps != null || marks ? html`<button class="danger" style="width:100%;margin-top:12px" onClick=${() => setAsk(true)}>${t('hist.delete')}</button>` : null}
     </div>
 
-    <${Card} title=${t('hist.month')} icon="cal" color="var(--k-cal)">
+    <${Card} title=${t('hist.month')}>
       ${mn ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${energy.fmt(mEat / mn)} ${energy.unit}</span></div>
         <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${energy.fmt(mBurn / mn)} ${energy.unit}</span></div>
         <div class="kv tot"><span>${t('tdee.avgBalance')}</span><span>${fmtSigned(toE(mEat / mn) - toE(mBurn / mn))} ${energy.unit}</span></div>

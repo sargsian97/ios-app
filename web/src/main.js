@@ -3,7 +3,7 @@ import { defaultBackend, createStore, memoryBackend, openJournalDb } from './dat
 import { artifactBackend } from './data/artifact-backend.js';
 import { migrate } from './data/migrations.js';
 import { createRepos } from './data/repos/index.js';
-import { pickSyncProvider } from './services/sync.js';
+import { pickSyncProvider, connectTabs, watchReturn } from './services/sync.js';
 import { setLang, t } from './i18n/index.js';
 import { idbBlobs, memoryBlobs } from './data/store.js';
 import { mountApp } from './ui/app.js';
@@ -13,10 +13,16 @@ const PREVIEW = window.JOURNAL_PREVIEW || null;
 const ARTIFACT = window.JOURNAL_ARTIFACT === true;
 const root = document.getElementById('root');
 
-function fail(text) {
+function fail(text, { retry = false } = {}) {
   root.innerHTML = '<div class="wrap"><div class="card pad"><h2></h2><p></p></div></div>';
   root.querySelector('h2').textContent = t('boot.failTitle');
   root.querySelector('p').textContent = text;
+  if (!retry) return;
+  const b = document.createElement('button');
+  b.className = 'primary';
+  b.textContent = t('data.retry');
+  b.addEventListener('click', () => location.reload());
+  root.querySelector('.card').appendChild(b);
 }
 
 /* Обновления: новый service worker ждёт, пока пользователь нажмёт «Обновить» */
@@ -32,6 +38,8 @@ function setupUpdates(store) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
       const watch = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) set(w); });
       if (reg.waiting && navigator.serviceWorker.controller) set(reg.waiting);
+      /* проверка обновления могла начаться раньше, чем мы подписались */
+      if (reg.installing) watch(reg.installing);
       reg.addEventListener('updatefound', () => { if (reg.installing) watch(reg.installing); });
       /* проверяем обновление при каждом возвращении в приложение, не чаще раза в час */
       let checked = Date.now();
@@ -53,19 +61,19 @@ function setupUpdates(store) {
   return u;
 }
 
-/* Ошибка записи в базу артефакта: полоска поверх экрана, пока её не закроют */
-function showWriteError(e) {
+/* Ошибка записи: полоска поверх экрана, пока её не закроют */
+function showWriteError(e, key = 'boot.writeFailed') {
   let el = document.getElementById('write-error');
   if (!el) {
     el = document.createElement('div');
     el.id = 'write-error';
     el.className = 'banner warnb';
     el.setAttribute('role', 'alert');
-    el.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:1000;cursor:pointer';
+    el.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:1000;cursor:pointer;background:var(--card-solid);box-shadow:0 8px 24px rgba(0,0,0,.2)';
     el.addEventListener('click', () => el.remove());
     document.body.appendChild(el);
   }
-  el.textContent = t('boot.writeFailed', { e: (e && e.message) || String(e) });
+  el.textContent = t(key, { e: (e && e.message) || String(e) });
 }
 
 /* База артефакта; null — открыто не из аккаунта Claude или база не ответила */
@@ -74,7 +82,7 @@ async function artifactStore() {
   try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
   if (!db) { fail(t('boot.artifactNoDb')); return null; }
   try { return await createStore(artifactBackend(db, { onError: showWriteError })); }
-  catch (e) { console.error(e); fail(t('boot.artifactLoad', { e: (e && e.message) || String(e) })); return null; }
+  catch (e) { console.error(e); fail(t('boot.artifactLoad', { e: (e && e.message) || String(e) }), { retry: true }); return null; }
 }
 
 /* Фото прогресса: IndexedDB, если песочница её даёт, иначе только в памяти */
@@ -93,9 +101,13 @@ async function boot() {
   } else {
     try {
       if (PREVIEW && PREVIEW.memory) store = await createStore(memoryBackend(PREVIEW.data || {}));
-      else { const { backend, rows } = await defaultBackend(); store = await createStore(backend, rows); }
+      else {
+        const { backend, rows } = await defaultBackend();
+        store = await createStore(backend, rows, { onError: (e) => showWriteError(e, 'data.writeFailed') });
+      }
     } catch (e) {
-      fail(t('boot.storage'));
+      console.error(e);
+      fail(t('boot.storage'), { retry: true });
       return;
     }
   }
@@ -108,6 +120,9 @@ async function boot() {
   setLang(repos.profile.get().lang);
 
   const afterImport = () => migrate(store);
+  /* второе окно и второе устройство: не затирать чужие записи своей копией в памяти */
+  if (ARTIFACT) watchReturn(store);
+  else if (!PREVIEW) connectTabs(store);
 
   const ctx = {
     store, repos, afterImport,

@@ -104,7 +104,7 @@ export function FoodEditor({ route }) {
         <${Field} label=${t('food.editor.barcode')}><input inputmode="numeric" value=${d.barcode} onInput=${(e) => set({ barcode: e.currentTarget.value })}/><//>
       </div>
     <//>
-    <${Card} title=${t('food.editor.ai')} icon="bolt" color="#FF9500">
+    <${Card} title=${t('food.editor.ai')}>
       ${aiReady() ? html`<div class="grid2">
           <button disabled=${ai.busy || !d.name.trim()} onClick=${fillByName}>${t('food.editor.aiName')}</button>
           <button disabled=${ai.busy} onClick=${() => { photo.current.value = ''; photo.current.click(); }}>${t('food.editor.aiLabel')}</button>
@@ -113,7 +113,7 @@ export function FoodEditor({ route }) {
       : html`<div class="hint" style="margin:0">${isArtifact() ? t('ai.artifact.unavailable') : t('food.photo.noKey')}</div>`}
       ${ai.msg ? html`<div class="hint io">${ai.busy ? html`<${Spinner}/> ` : null}${ai.msg}</div>` : null}
     <//>
-    <${Card} title=${t('food.editor.label')} icon="list" color="var(--k-food)">
+    <${Card} title=${t('food.editor.label')}>
       <${Segmented} value=${d.format} onChange=${(v) => set({ format: v })} options=${[['per100g', t('food.editor.per100g')], ['per100ml', t('food.editor.per100ml')], ['serving', t('food.editor.perPiece')]]}/>
       ${per ? html`<div style="margin-top:12px"><${Field} label=${t('food.fast.pieceG')} hint=${t('food.editor.pieceHint')}><input inputmode="decimal" placeholder=${t('food.fast.pieceGPh')} value=${d.servingG} onInput=${(e) => set({ servingG: e.currentTarget.value })}/><//></div>` : null}
       <div class="grid2" style="margin-top:14px">
@@ -127,7 +127,7 @@ export function FoodEditor({ route }) {
         return keys.length ? html`<div class="ltitle" style="margin-left:0">${t(label)}</div><div class="grid2">${keys.map(nField)}</div>` : null;
       }) : null}
     <//>
-    ${per ? null : html`<${Card} title=${t('food.editor.servings')} icon="food" color="var(--k-steps)">
+    ${per ? null : html`<${Card} title=${t('food.editor.servings')}>
       ${d.servings.map((s, i) => html`<div class="row" style="margin-bottom:8px">
         <input class="grow" placeholder=${t('food.editor.servingLabel')} value=${s.label} onInput=${(e) => set({ servings: d.servings.map((x, j) => (j === i ? Object.assign({}, x, { label: e.currentTarget.value }) : x)) })}/>
         <input style="width:90px" inputmode="decimal" placeholder=${d.format === 'per100ml' ? t('unit.ml') : t('unit.g')} value=${s.amount} onInput=${(e) => set({ servings: d.servings.map((x, j) => (j === i ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/>

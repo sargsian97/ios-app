@@ -29,7 +29,7 @@ function ClaudeAccountCard() {
   }, []);
   const text = st.status === 'ready' ? (st.photo ? t('keys.claude.st.ready') : t('keys.claude.st.readyNoPhoto'))
     : st.status === 'unavailable' ? t('keys.claude.st.unavailable') : st.status === 'denied' ? t('keys.claude.st.denied') : t('keys.claude.st.checking');
-  return html`<${Card} title=${t('keys.claude.title')} icon="key" color="#D97757">
+  return html`<${Card} title=${t('keys.claude.title')}>
     <div class="hint" style="margin:0 0 12px">${t('keys.claude.artifact')}</div>
     <div class="hint io">${text}</div>
     <div class="hint">${usageLines(store).join(' · ')}</div>
@@ -64,7 +64,7 @@ function ClaudeKeyFormCard() {
     check(k);
   }
   const used = usageLines(store);
-  return html`<${Card} title=${t('keys.claude.title')} icon="key" color="#D97757">
+  return html`<${Card} title=${t('keys.claude.title')}>
     <div class="hint" style="margin:0 0 12px">${t('keys.claude.text')}</div>
     ${has ? html`<div class="kv"><span>${t('keys.claude.saved')}</span><span>••••</span></div>
       <div class="grid2" style="margin-top:10px"><button disabled=${busy} onClick=${() => check(getClaudeKey())}>${t('keys.test')}</button><button class="danger" onClick=${() => { setClaudeKey(''); setHas(false); setMsg(t('keys.deleted')); }}>${t('keys.delete')}</button></div>`
@@ -78,7 +78,7 @@ export function UsdaKeyCard() {
   const [key, setKey] = useState('');
   const [has, setHas] = useState(!!getUsdaKey());
   const [msg, setMsg] = useState('');
-  return html`<${Card} title=${t('keys.usda.title')} icon="search" color="#34C759">
+  return html`<${Card} title=${t('keys.usda.title')}>
     <div class="hint" style="margin:0 0 12px">${t('keys.usda.text')}</div>
     ${isArtifact() ? html`<div class="hint" style="margin:0 0 12px">${t('keys.usda.artifact')}</div>` : null}
     ${has ? html`<div class="kv"><span>${t('keys.usda.saved')}</span><span>••••</span></div>

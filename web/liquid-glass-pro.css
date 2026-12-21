@@ -708,3 +708,6 @@ button.small.icn::before{content:'';position:absolute;inset:-5px}
 .wk-kcal summary b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .wk-kcal[open] summary{margin-bottom:12px}
 .wk-kcal[open] summary .chev{transform:rotate(90deg)}
+
+/* ---------- 22. Данные и сбои ---------- */
+.crash-e{overflow-wrap:anywhere;color:var(--muted)}

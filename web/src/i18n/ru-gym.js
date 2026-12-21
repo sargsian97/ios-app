@@ -102,9 +102,6 @@ export default {
   'plates.aria.empty': 'только гриф',
 
   'train.gymLine': 'Зал: {name}',
-  'train.gymNone': 'Зал не задан — веса без привязки к блинам',
-  'train.act.plates': 'Блины',
-  'train.act.gyms': 'Залы',
   'train.ex.plates': 'Калькулятор блинов',
   'train.session.gym': 'Зал этой тренировки',
   'train.session.noGym': 'Без зала',

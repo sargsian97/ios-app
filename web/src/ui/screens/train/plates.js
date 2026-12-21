@@ -40,7 +40,7 @@ export function PlateCalculator({ route }) {
   const mixed = plates.some((p) => p.unit === 'lb');
   const plateText = (p) => fmtNum(p.label, 2) + (mixed ? ' ' + (p.unit === 'lb' ? t('unit.lb') : t('unit.kg')) : '');
 
-  return html`<${Page} title=${t('plates.title')} icon="plate" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train" backLabel=${t('nav.train')}>
+  return html`<${Page} title=${t('plates.title')} back="/train" backLabel=${t('nav.train')}>
     <div class="card pad pc-main">
       <div class="pc-row">
         <button class="small icn" aria-label=${t('plates.minus')} onClick=${() => setTarget(Math.max(0, Math.round((target - step) * 1000) / 1000))}>−</button>
@@ -53,7 +53,7 @@ export function PlateCalculator({ route }) {
         <div class="kv"><span>${t('plates.total')}</span><span><b>${w(r.total)} ${u}</b></span></div>
         ${!r.exact ? html`<div class="banner warnb">${t('plates.notExact', { lo: w(r.total), hi: up != null ? w(up) : '—', u })}</div>` : null}`}
     </div>
-    <${Card} title=${t('plates.setup')} icon="gear" color="#8E8E93">
+    <${Card} title=${t('plates.setup')}>
       ${gyms.length ? html`<div class="lbl">${t('plates.gym')}</div>
         <div class="wk-chips pick">${gyms.map((g) => html`<button class=${'chip' + (g.id === gym.id ? ' on' : '')} onClick=${() => { setGymId(g.id); setBarId((g.bars[0] || NO_BAR).id); }}>${g.name}</button>`)}</div>`
         : html`<p class="hint">${t('plates.noGym')}</p>`}

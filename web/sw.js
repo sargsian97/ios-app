@@ -38,6 +38,7 @@ const SHELL = [
   'src/domain/units.js',
   'src/domain/workout.js',
   'src/i18n/index.js',
+  'src/i18n/ru-data.js',
   'src/i18n/ru-gym.js',
   'src/i18n/ru-train.js',
   'src/i18n/ru.js',
@@ -53,6 +54,7 @@ const SHELL = [
   'src/ui/app.js',
   'src/ui/chart.js',
   'src/ui/core.js',
+  'src/ui/crash.js',
   'src/ui/icons.js',
   'src/ui/kit.js',
   'src/ui/toast.js',
@@ -169,14 +171,17 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; /* api.anthropic.com идёт мимо кэша */
-  if (req.mode === 'navigate') { /* страница — сначала из сети, чтобы новая версия подхватывалась сразу */
-    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match('index.html')));
+  /* только свой кэш: пока новая версия ждёт кнопки «Обновить», рядом лежит и её кэш */
+  const cached = (what, opts) => caches.open(CACHE).then((c) => c.match(what, opts));
+  if (req.mode === 'navigate') {
+    /* само приложение — из кэша своей версии: открывается сразу даже при плохой связи, и HTML всегда
+       от той же версии, что и код. Новая версия приходит через обновление service worker. */
+    const home = new URL('./', self.location).pathname;
+    const isApp = url.pathname === home || url.pathname === home + 'index.html';
+    e.respondWith(isApp
+      ? cached('index.html').then((hit) => hit || fetch(req, { cache: 'no-store' }))
+      : fetch(req, { cache: 'no-store' }).catch(() => cached('index.html')));
     return;
   }
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).catch(() => (req.mode === 'navigate' ? caches.match('index.html') : Response.error()));
-    })
-  );
+  e.respondWith(cached(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).catch(() => Response.error())));
 });

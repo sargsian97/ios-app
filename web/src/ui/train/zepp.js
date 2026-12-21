@@ -9,7 +9,6 @@ import { NumIn } from './inputs.js';
 import { exName, currentBodyweight } from './catalog.js';
 import { strengthEstimate, ageOn, JOURNAL_GYM_STEPS_DEFAULT } from '../../domain/calc/index.js';
 import { aiZepp, aiReady, aiErrorKey } from '../../services/ai-food.js';
-import { journalBurnFor } from '../food/budget.js';
 import { periodLabel } from '../food/labels.js';
 
 /* Оценка для тренировки или идущей сессии: только сделанные подходы; длительность — с часов, иначе таймер приложения */
@@ -90,7 +89,7 @@ export function StrengthKcalCard({ log, onStats, elapsedSec = null, collapsed = 
     </div>
     <div class="hint" style="margin-top:8px">${strengthText(r)}</div>
     <div class="hint" style="margin-top:4px">${t('train.kcal.gymSteps', { n: fmtNum(gymSteps) })}</div>`;
-  if (!collapsed) return html`<${Card} title=${t('train.kcal.title')} icon="flame" color="var(--k-burn)">${body}<//>`;
+  if (!collapsed) return html`<${Card} title=${t('train.kcal.title')}>${body}<//>`;
   return html`<details class="card pad wk-kcal">
     <summary><${Icon} name="flame"/><span class="grow">${t('train.kcal.title')}</span>${r ? html`<b>${t('train.kcal.short', { v: fmtNum(Math.round(r.kcal)) })}</b>` : null}<${Icon} name="right" cls="chev"/></summary>
     ${body}

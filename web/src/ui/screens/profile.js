@@ -51,7 +51,7 @@ export function Profile() {
   const age = ageOn(p.birthDate, today);
   const fi = cmToFtIn(p.heightCm);
 
-  return html`<${Page} title=${t('profile.title')} icon="user" color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/more" backLabel=${t('nav.more')}>
+  return html`<${Page} title=${t('profile.title')} back="/more" backLabel=${t('nav.more')}>
     <${Card}>
       <${Field} label=${t('profile.name')}>
         <input value=${p.name} placeholder=${t('profile.name.ph')} autocomplete="given-name" onChange=${(e) => save({ name: e.currentTarget.value.trim() }, 'name')}/>
