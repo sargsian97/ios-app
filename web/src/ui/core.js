@@ -70,8 +70,10 @@ export function navigate(path, { replace = false } = {}) {
   if (location.hash === target) return;
   scrollPos.set(location.hash, window.scrollY);
   navKind = replace ? 'replace' : 'push';
-  if (replace) history.replaceState({ depth, prev: prevTitle() }, '', target);
-  else { history.pushState({ depth: depth + 1, prev: screenTitle }, '', target); depth++; }
+  try {
+    if (replace) history.replaceState({ depth, prev: prevTitle() }, '', target);
+    else { history.pushState({ depth: depth + 1, prev: screenTitle }, '', target); depth++; }
+  } catch (e) { location.hash = target; } /* песочница или лимит Safari на pushState: переход важнее подписи */
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 /* Экран открыт возвратом (кнопкой или жестом), а не переходом вперёд: можно восстановить, что на нём было */
