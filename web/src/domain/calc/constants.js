@@ -291,3 +291,12 @@ export const JOURNAL_DEFAULTS = freeze({
   acsm: freeze({ walk: freeze({ speed: 0.1, grade: 1.8 }), run: freeze({ speed: 0.2, grade: 0.9 }) }), // VO2 = a·скорость(м/мин) + b·скорость·уклон, мл/кг/мин
   kcalPerLitreO2: 5
 });
+
+/* Забытая тренировка: от последнего подхода прошло больше GAP — конец тренировки предлагается как
+   последний подход + TAIL. Временные значения, уточнятся в части 2 спецификации. */
+export const WORKOUT_FORGOT_GAP_SEC = 30 * 60;
+export const WORKOUT_FORGOT_TAIL_SEC = 5 * 60;
+
+/* Средние «в неделю» на экране «Уровни» считаются не меньше чем за столько дней.
+   Временное значение, уточнится в части 2 спецификации. */
+export const AVERAGE_MIN_DAYS = 7;
