@@ -244,6 +244,7 @@ export default {
   'train.rir.target': 'цель из шаблона',
   'train.rir.clear': 'Не указывать',
 
+  'train.repsN': '{n} повт.',
   'train.rest.title': 'Отдых',
   'train.rest.over': 'Отдых окончен',
   'train.rest.skip': 'Пропустить',

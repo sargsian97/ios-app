@@ -253,6 +253,7 @@ body:has(.sheet) .toast.toast.toast{top:calc(10px + env(safe-area-inset-top,0px)
 .tn-map figcaption{display:none}
 .tn-list{margin:0;font-size:14px;line-height:1.4;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tn-acts{display:flex;gap:10px}
+.tn-acts.col{flex-direction:column}
 .tn-acts .primary{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--acc-train-fill)}
 .tn-acts .primary .i{width:18px;height:18px}
 .tn-alt{height:52px;padding:0 20px;border-radius:26px;font-size:17px;font-weight:600;color:var(--acc-train);background:color-mix(in srgb,var(--k-str) 11%,transparent)}
@@ -551,8 +552,9 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .exrecs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 var(--gap)}
 .exrec{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 12px;border-radius:22px;background:var(--surface);box-shadow:var(--rim)}
 .exrec .i{width:18px;height:18px;color:var(--t-str)}
-.exrec b{font-family:var(--num);font-size:clamp(18px,6vw,24px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.exrec b em{margin-left:3px;font-size:13px;font-weight:600;font-style:normal;letter-spacing:0;color:var(--muted)}
+.exrec b{font-family:var(--num);font-size:clamp(18px,5.8vw,23px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.exrec b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;line-height:1.1}
+.exrec b em{font-size:13px;font-weight:600;font-style:normal;letter-spacing:0;color:var(--muted)}
 .exrec small{font-size:12px;line-height:15px;color:var(--muted)}
 .exrec.gold{background:linear-gradient(180deg,color-mix(in srgb,var(--c-steps) 20%,transparent),transparent),var(--surface)}
 .exrec.gold .i{color:var(--t-steps)}
@@ -652,7 +654,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .mtile.bm-c.on{box-shadow:none}
 .bm-c.on .mt-l{font-weight:600;color:var(--t-body)}
 .bm-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.bm-more .chip{height:40px;padding:0 14px;justify-content:space-between;gap:8px;border-radius:14px;font-size:14px;font-weight:500;color:var(--ink2);background:var(--soft)}
+.bm-more .chip{height:40px;padding:0 11px;justify-content:space-between;gap:8px;border-radius:14px;font-size:14px;font-weight:500;color:var(--ink2);background:var(--soft)}
 .bm-more .chip b{font-family:var(--num);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .bm-more .chip.on b{color:#fff}
 .bm-more .chip.on{color:#fff;background:var(--acc-body-fill)}
@@ -666,6 +668,10 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bphoto>.hint{display:none}
 
 /* ---------- 20. Внутренние экраны ---------- */
+/* поля формы дышат: подпись не прилипает к полю над ней */
+.fld+.fld,.fld+.lbl,.hint+.lbl,.fld+.segw{margin-top:14px}
+.grid2>.fld,.grid3>.fld,.grid4>.fld{margin-top:0}
+.grid2>button,.grid2>button.primary{height:50px}
 .emptyc{display:flex;flex-direction:column;align-items:center;padding:28px 24px;text-align:center}
 .em-i{width:60px;height:60px;margin-bottom:14px;display:grid;place-items:center;border-radius:20px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .emptyc p{max-width:290px;margin:0;font-size:15px;line-height:21px;color:var(--ink2)}

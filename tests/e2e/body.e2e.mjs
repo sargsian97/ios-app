@@ -92,6 +92,16 @@ check('замеры сохранены', be.some((x) => x.measurements.waist ===
 const fat = await p.locator('.card', { hasText: 'Процент жира' }).innerText();
 check('оценка жира и талия/рост', /≈ \d/.test(fat) && /0,48/.test(fat), fat.replace(/\s+/g, ' ').slice(0, 200));
 
+/* смена даты в шторке замеров: видно то, что записано за ту дату, и ничего не затирается */
+await p.evaluate(() => window.__ctx.repos.bodyEntry.save({ id: '2026-09-01', date: '2026-09-01', measurements: { waist: 90, neck: 40, chest: 101 }, source: 'manual' }));
+await p.getByRole('button', { name: '+ Замеры' }).click(); await wait(400);
+await p.locator('.sheet input[type=date]').fill('2026-09-01'); await wait(300);
+check('замеры за выбранную дату подставились', (await p.locator('.sheet .fld', { hasText: 'Грудь' }).locator('input').inputValue()) === '101');
+await p.locator('.sheet .fld', { hasText: 'Талия' }).locator('input').fill('89');
+await p.getByRole('button', { name: 'Сохранить' }).click(); await wait(500);
+const sep = (await idbList('bodyEntries')).find((x) => x.date === '2026-09-01');
+check('правка талии не стёрла остальные замеры дня', sep && sep.measurements.waist === 89 && sep.measurements.neck === 40 && sep.measurements.chest === 101, sep && sep.measurements);
+
 /* плитка → график замера */
 await p.locator('.mtile', { hasText: 'Талия' }).click(); await wait(300);
 check('график талии', /Талия/.test(await p.locator('.ch-title').innerText()));

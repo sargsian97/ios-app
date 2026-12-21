@@ -71,6 +71,8 @@ export function PlanEditor({ route }) {
     const next = Object.assign({}, d, patch);
     setD(next);
     auto.queue(Object.assign({}, next, { id: docId, name: next.name.trim() || t('train.plan.untitled') }));
+    /* шаблон появился — его адрес: иначе «назад» и перезагрузка открыли бы ещё один пустой */
+    if (isNew) { auto.flush(); setForId(docId); navigate('/train/plan/' + encodeURIComponent(docId), { replace: true }); }
   };
   const setItems = (next) => change({ sections: [Object.assign({}, d.sections[0] || { id: 'main', kind: 'main', name: '' }, { items: next })].concat(d.sections.slice(1)) });
   const setItem = (i, patch) => setItems(items.map((x, j) => (j === i ? Object.assign({}, x, patch) : x)));

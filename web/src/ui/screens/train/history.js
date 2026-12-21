@@ -152,7 +152,7 @@ export function WorkoutLog({ route }) {
 
     ${edit ? html`<div class="card pad">
       <${Field} label=${t('train.session.name')}><input value=${w.name} onInput=${(ev) => upd({ name: ev.currentTarget.value })}/><//>
-      <${Field} label=${t('train.session.date')}><input type="date" value=${w.date} onChange=${(ev) => { const v = ev.currentTarget.value; if (v) upd({ date: v }); }}/><//>
+      <${Field} label=${t('train.session.date')}><input type="date" max=${todayYmd()} value=${w.date} onChange=${(ev) => { const v = ev.currentTarget.value; if (v && v <= todayYmd()) upd({ date: v }); }}/><//>
       <div class="grid2">
         <label class="fld"><span class="lbl">${t('train.sum.durationMin')}</span><${NumIn} mode="numeric" value=${w.durationSec != null ? Math.round(w.durationSec / 60) : null} label=${t('train.sum.durationMin')} onCommit=${(v) => upd({ durationSec: v == null ? null : Math.round(v * 60) })}/></label>
       </div>

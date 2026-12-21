@@ -57,13 +57,16 @@ export function MeasureSheet({ open, date, onClose }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [del, setDel] = useState(false);
+  /* что уже записано за дату */
+  function load(day) {
+    const cur = repos.bodyEntry.get(day), m = {};
+    MEASUREMENTS.forEach((k) => { const v = cur && cur.measurements[k]; m[k] = v == null ? '' : fmtNum(toDisplay('length', v, units), 1).replace(/\s/g, ''); });
+    return { date: day, m, fat: cur && cur.bodyFatPct != null ? fmtNum(cur.bodyFatPct, 1) : '', note: (cur && cur.note) || '', exists: !!cur };
+  }
   useEffect(() => {
     if (!open) { setD(null); return; }
-    const cur = repos.bodyEntry.get(date);
-    const m = {};
-    MEASUREMENTS.forEach((k) => { const v = cur && cur.measurements[k]; m[k] = v == null ? '' : fmtNum(toDisplay('length', v, units), 1).replace(/\s/g, ''); });
     setErr('');
-    setD({ date, m, fat: cur && cur.bodyFatPct != null ? String(cur.bodyFatPct) : '', note: (cur && cur.note) || '', exists: !!cur });
+    setD(Object.assign(load(date), { mine: {} }));
   }, [open, date]);
   if (!open || !d) return null;
   const all = repos.bodyEntry.list();
@@ -83,15 +86,21 @@ export function MeasureSheet({ open, date, onClose }) {
     await repos.bodyEntry.save({ id: d.date, date: d.date, measurements: m, bodyFatPct: fat, note: d.note.trim(), source: 'manual' });
     onClose();
   }
-  const setM = (k, v) => setD(Object.assign({}, d, { m: Object.assign({}, d.m, { [k]: v }) }));
+  /* mine — вписанное руками: оно переживает смену даты, остальное берётся из записи за новую дату */
+  const put = (k, v) => setD(Object.assign({}, d, { mine: Object.assign({}, d.mine, { [k]: v }) }, k === 'fat' || k === 'note' ? { [k]: v } : { m: Object.assign({}, d.m, { [k]: v }) }));
+  function moveTo(day) {
+    const next = load(day), { fat, note, ...m } = d.mine;
+    setErr('');
+    setD(Object.assign(next, { m: Object.assign(next.m, m), mine: d.mine }, fat != null ? { fat } : null, note != null ? { note } : null));
+  }
   const lu = t(unitKey('length', units));
-  const field = (k) => html`<${Field} label=${measureLabel(k) + ', ' + lu}><input inputmode="decimal" placeholder=${ph(k)} value=${d.m[k]} onInput=${(e) => setM(k, e.currentTarget.value)}/><//>`;
+  const field = (k) => html`<${Field} label=${measureLabel(k) + ', ' + lu}><input inputmode="decimal" placeholder=${ph(k)} value=${d.m[k]} onInput=${(e) => put(k, e.currentTarget.value)}/><//>`;
   return html`<${Sheet} open=${true} onClose=${onClose} title=${t('body.measuresFor')}>
-    <${Field} label=${t('body.date')}><input type="date" value=${d.date} max=${todayYmd()} onChange=${(e) => setD(Object.assign({}, d, { date: e.currentTarget.value || d.date }))}/><//>
-    <div class="grid2" style="margin-top:12px">${['neck', 'shoulders', 'chest', 'waist', 'hips'].map(field)}<${Field} label=${t('body.fatPct')}><input inputmode="decimal" value=${d.fat} onInput=${(e) => setD(Object.assign({}, d, { fat: e.currentTarget.value }))}/><//></div>
+    <${Field} label=${t('body.date')}><input type="date" value=${d.date} max=${todayYmd()} onChange=${(e) => { if (e.currentTarget.value) moveTo(e.currentTarget.value); }}/><//>
+    <div class="grid2" style="margin-top:12px">${['neck', 'shoulders', 'chest', 'waist', 'hips'].map(field)}<${Field} label=${t('body.fatPct')}><input inputmode="decimal" value=${d.fat} onInput=${(e) => put('fat', e.currentTarget.value)}/><//></div>
     <div class="ltitle" style="margin-left:0">${t('body.limbs')}</div>
     <div class="grid2">${['bicepsL', 'bicepsR', 'forearmL', 'forearmR', 'thighL', 'thighR', 'calfL', 'calfR'].map(field)}</div>
-    <div style="margin-top:12px"><${Field} label=${t('body.note')}><input value=${d.note} placeholder=${t('body.note.ph')} onInput=${(e) => setD(Object.assign({}, d, { note: e.currentTarget.value }))}/><//></div>
+    <div style="margin-top:12px"><${Field} label=${t('body.note')}><input value=${d.note} placeholder=${t('body.note.ph')} onInput=${(e) => put('note', e.currentTarget.value)}/><//></div>
     <div class="hint">${t('body.measureHint')}</div>
     ${err ? html`<div class="banner warnb" style="margin-top:10px">${err}</div>` : null}
     <button class="primary" style="width:100%;margin-top:12px" onClick=${save}>${t('common.save')}</button>

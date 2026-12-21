@@ -46,10 +46,13 @@ export function RecipeEditor({ route }) {
   if (!d) return null;
   if (id && !doc) return html`<${Page} title=${t('food.recipes')} back="/food/recipes"><div class="card pad">${t('food.editor.gone')}</div><//>`;
   const set = (patch) => setD(Object.assign({}, d, patch));
+  const setIngr = (k, patch) => set({ ingredients: d.ingredients.map((x, j) => (j === k ? Object.assign({}, x, patch) : x)) });
+  /* вложенный рецепт без известного веса считается порциями, а не граммами */
+  const byPortion = (i) => i.ref.kind === 'recipe' && i.servingId === 'serving' && !(num(i.amount) > 0);
 
   const draft = {
     id: id || '__draft', name: d.name, servings: num(d.servings) || 1, cookedWeight: num(d.cookedWeight),
-    ingredients: d.ingredients.map((i) => Object.assign({}, i, { amount: num(i.amount) || 0 }))
+    ingredients: d.ingredients.map((i) => Object.assign({}, i, { amount: num(i.amount) || 0, quantity: num(i.quantity) }))
   };
   const resolve = (kind, rid) => (kind === 'recipe' ? repos.recipe.get(rid) : repos.food.get(rid));
   let totals, cycle = null;
@@ -86,7 +89,8 @@ export function RecipeEditor({ route }) {
     <${Card} title=${t('food.recipe.ingredients')}>
       ${d.ingredients.map((i, k) => html`<div class="row ingr">
         <span class="grow"><b>${i.name}</b>${i.ref && i.ref.kind === 'recipe' ? html` <span class="lbadge">${t('food.recipe.badge')}</span>` : null}${resolve(i.ref.kind, i.ref.id) ? null : html` <span class="lbadge">${t('food.recipe.missing')}</span>`}</span>
-        <input class="gin" inputmode="decimal" value=${i.amount} aria-label=${t('food.grams')} onInput=${(e) => set({ ingredients: d.ingredients.map((x, j) => (j === k ? Object.assign({}, x, { amount: e.currentTarget.value }) : x)) })}/><span class="gu">${unitName(i.ref.kind === 'food' ? baseUnit(repos.food.get(i.ref.id)) : 'g')}</span>
+        ${byPortion(i) ? html`<input class="gin" inputmode="decimal" value=${i.quantity} aria-label=${t('food.recipe.servings')} onInput=${(e) => setIngr(k, { quantity: e.currentTarget.value })}/><span class="gu">${t('food.recipe.srvShort')}</span>`
+          : html`<input class="gin" inputmode="decimal" value=${i.amount} aria-label=${t('food.grams')} onInput=${(e) => setIngr(k, { amount: e.currentTarget.value })}/><span class="gu">${unitName(i.ref.kind === 'food' ? baseUnit(repos.food.get(i.ref.id)) : 'g')}</span>`}
         <button class="small icn danger" aria-label=${t('food.delete')} onClick=${() => set({ ingredients: d.ingredients.filter((x, j) => j !== k) })}><${Icon} name="close" size=${14}/></button>
       </div>`)}
       <button class="small" onClick=${() => setPick(true)}>${t('food.recipe.addIngredient')}</button>

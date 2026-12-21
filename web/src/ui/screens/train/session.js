@@ -276,7 +276,7 @@ export function TrainSession() {
         stepLabel: kind === 'weight' ? (step ? fmtNum(step, 1) : t('train.keybar.gym')) : '1',
         onStep: (dir) => {
           const set = cur().sets[si], tg = set.target || {};
-          if (kind === 'weight') { const w = set.weight != null ? set.weight : tg.weight != null ? tg.weight : 0; a.updSet(ei, si, { weight: nextLoad(w, loads, dir) }); }
+          if (kind === 'weight') { const w = set.weight != null ? set.weight : tg.weight != null ? tg.weight : 0; a.updSet(ei, si, { weight: nextLoad(w, loads, dir, fromDisplay('weight', 2.5, a.units)) }); /* шаг — в единицах экрана */ }
           else { const r = set.reps != null ? set.reps : tg.reps != null ? tg.reps : 0; a.updSet(ei, si, { reps: Math.max(0, Math.round(r + dir)) }); }
         },
         onNext: () => { const el = document.activeElement; if (el && el.tagName === 'INPUT') focusNext(el); },
@@ -294,7 +294,7 @@ export function TrainSession() {
   const rirSet = rir ? s.exercises[rir.ei] && s.exercises[rir.ei].sets[rir.si] : null;
   /* следующий подход для панели отдыха: «70 кг × 12» */
   const nextSet = s.cursor && s.exercises[s.cursor.ei] ? s.exercises[s.cursor.ei].sets[s.cursor.si] : null;
-  const nextTxt = nextSet ? (() => { const tg = nextSet.target || {}; const x = { weight: nextSet.weight ?? tg.weight, reps: nextSet.reps ?? tg.reps, timeSec: nextSet.timeSec ?? tg.timeSec, distanceM: nextSet.distanceM ?? tg.distanceM, assist: nextSet.assist ?? tg.assist }; return x.weight != null || x.reps != null || x.timeSec != null ? fmtSet(x, units, { cardio: !!s.exercises[s.cursor.ei].cardio }) : null; })() : null;
+  const nextTxt = nextSet ? (() => { const tg = nextSet.target || {}; const x = { weight: nextSet.weight ?? tg.weight, reps: nextSet.reps ?? tg.reps, timeSec: nextSet.timeSec ?? tg.timeSec, distanceM: nextSet.distanceM ?? tg.distanceM, assist: nextSet.assist ?? tg.assist }; if (x.reps != null && !(x.weight > 0) && !(x.assist > 0) && x.timeSec == null && x.distanceM == null) return t('train.repsN', { n: fmtNum(x.reps) }); return x.weight != null || x.reps != null || x.timeSec != null ? fmtSet(x, units, { cardio: !!s.exercises[s.cursor.ei].cardio }) : null; })() : null;
   /* цель в секундах — только у подхода «на время» (планка), не у кардио */
   const timed = nextSet && !s.exercises[s.cursor.ei].cardio && nextSet.reps == null && !(nextSet.target && nextSet.target.reps != null);
   const workTarget = timed ? nextSet.timeSec ?? (nextSet.target || {}).timeSec ?? null : null;

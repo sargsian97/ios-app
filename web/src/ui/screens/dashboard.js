@@ -88,9 +88,9 @@ export function Dashboard() {
 
   /* расход — тот же, что на своём экране и в истории (food/burn.js); разбивка есть только у расчёта по журналу */
   const bu = burnFor(app, today, today), b = bu.journal, burn = bu.kcal;
-  const burnSub = b ? t('dash.burn.parts', { b: e(b.base), s: e(b.stepK), w: e(b.train + b.cardioNet) }) : t('dash.burn.data');
+  const burnSub = b ? t('dash.burn.parts', { b: e(b.base), s: e(b.stepK), w: e(b.train + b.cardioNet) }) : t(bu.source === 'none' ? 'dash.burn.none' : 'dash.burn.data');
   /* расход по данным: как менялась оценка за две недели */
-  const ex = b ? null : computeExpenditure(app, today);
+  const ex = b || !burn ? null : computeExpenditure(app, today);
   const exLine = ex ? ex.series.slice(-14) : [];
   const parts = b ? [['var(--k-burn)', b.base], ['var(--c-steps)', b.stepK], ['var(--k-str)', b.train + b.cardioNet]] : null;
 

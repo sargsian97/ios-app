@@ -7,7 +7,7 @@ import { t } from '../i18n/index.js';
 export function Page({ title, back, backLabel, right, navRight, children }) {
   useLayoutEffect(() => { setScreenTitle(typeof title === 'string' ? title : ''); }, [title]);
   /* подпись — экран, на который действительно вернёмся; длинное название не помещается — просто «Назад» */
-  const [prev] = useState(() => (canGoBack() ? prevTitle() || t('common.back') : null));
+  const prev = canGoBack() ? prevTitle() || t('common.back') : null;
   const label = prev == null ? backLabel || t('common.back') : prev.length > 18 ? t('common.back') : prev;
   return html`<div class="wrap page">
     ${back ? html`<div class="navbar"><button class="back" onClick=${() => goBack(back)}><${Icon} name="left"/>${label}</button>${navRight || null}</div>` : null}

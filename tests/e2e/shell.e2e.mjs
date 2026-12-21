@@ -77,6 +77,21 @@ for (const [name, file] of sub) {
   check('«Назад» вернул в «Ещё»: ' + name, (await p.evaluate(() => location.hash)) === '#/more');
 }
 
+/* «назад» знает, откуда пришли */
+await p.locator('.tabs .tab', { hasText: 'Тренировка' }).click(); await wait(300);
+await p.locator('.lrow', { hasText: 'Калькулятор блинов' }).click(); await wait(300);
+check('«назад» подписан экраном, с которого пришли', (await p.locator('.back').innerText()).trim() === 'Тренировка');
+await p.locator('.back').click(); await wait(300);
+check('«назад» вернул на «Тренировку»', (await p.evaluate(() => location.hash)) === '#/train');
+await p.locator('.tabs .tab', { hasText: 'Ещё' }).click(); await wait(200);
+await p.locator('.lrow', { hasText: 'История' }).first().click(); await wait(400);
+await p.locator('.hist-day .lrow', { hasText: 'Питание' }).click(); await wait(400);
+check('из «Истории» в день питания есть путь обратно', await p.locator('.back', { hasText: 'История' }).count() === 1);
+await p.locator('.back').click(); await wait(300);
+check('вернулись в «Историю»', (await p.evaluate(() => location.hash)).startsWith('#/more/history'));
+await p.locator('.back').click(); await wait(300);
+check('второй «назад» — в «Ещё»', (await p.evaluate(() => location.hash)) === '#/more');
+
 /* профиль */
 await p.locator('.lrow').first().click(); await wait();
 await p.getByRole('radio', { name: 'Мужской' }).click();

@@ -1,5 +1,5 @@
 /* Выбор упражнения: поиск с синонимами, фильтр по группе мышц и оборудованию, создание своего по названию. */
-import { html, useApp, useState, useMemo } from '../core.js';
+import { html, useApp, useState, useMemo, cameBack, useEffect } from '../core.js';
 import { Sheet } from '../kit.js';
 import { Icon } from '../icons.js';
 import { t } from '../../i18n/index.js';
@@ -20,11 +20,15 @@ export function ExerciseRow({ e, onTap, right }) {
 }
 
 /* Поиск + фильтры, общий для справочника и выбора */
-export function useExerciseSearch({ logs }) {
+const kept = { q: '', group: '', equipment: '' };
+/* keep — помнить запрос и фильтры: вернулся из карточки упражнения — список тот же */
+export function useExerciseSearch({ logs, keep = false }) {
   const cat = useCatalog();
-  const [q, setQ] = useState('');
-  const [group, setGroup] = useState('');
-  const [equipment, setEquipment] = useState('');
+  const [init] = useState(() => (keep && cameBack() ? Object.assign({}, kept) : { q: '', group: '', equipment: '' }));
+  const [q, setQ] = useState(init.q);
+  const [group, setGroup] = useState(init.group);
+  const [equipment, setEquipment] = useState(init.equipment);
+  if (keep) Object.assign(kept, { q, group, equipment });
   const usage = useMemo(() => usageCounts(logs || []), [logs]);
   const results = useMemo(() => searchExercises(filterExercises(cat.list, { group: group || null, equipment: equipment || null }), q, { usage }), [cat.list, q, group, equipment, usage]);
   return { cat, q, setQ, group, setGroup, equipment, setEquipment, results };
@@ -56,6 +60,8 @@ export function ExercisePicker({ open, onClose, onPick, title, similarTo = null,
   const s = useExerciseSearch({ logs: open ? repos.workout.list() : [] });
   const [limit, setLimit] = useState(60);
   const [onlyGym, setOnlyGym] = useState(true);
+  /* каждое открытие — с чистого поиска: иначе при замене вместо похожих остаётся прошлый запрос */
+  useEffect(() => { if (open) { s.setQ(''); s.setGroup(''); s.setEquipment(''); setLimit(60); } }, [open]);
   if (!open) return null;
   const q = s.q.trim();
   const fits = gym && onlyGym ? (e) => availableInGym(e, gym) : null;

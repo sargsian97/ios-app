@@ -2,7 +2,7 @@
    приём пищи и время чипами, «+» на строке записывает прошлую порцию сразу (с «Отменить»),
    карточка «КБЖУ на 100 г → граммы → записать», «тарелка» для нескольких продуктов,
    «Быстро» — свой продукт по названию (ИИ заполняет КБЖУ, правка, «Сохранить»), штрихкод, фото еды через ИИ. */
-import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd, takeKeyboard, keyboardSoon } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd, takeKeyboard, keyboardSoon, setScreenTitle } from '../../core.js';
 import { Sheet, Field, Toggle, SearchBox, Stepper, Segmented } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
@@ -68,6 +68,7 @@ export function FoodAdd({ route }) {
   const { repos, store } = app;
   useData(['foodItems', 'recipes', 'favorites', 'foodEntries']);
   const energy = useEnergy();
+  setScreenTitle(t('food.add.title'));
   const date = route.query.d || todayYmd();
   const p = usePlate(date); /* у каждого дня своя тарелка */
   const today = date === todayYmd();
@@ -431,7 +432,7 @@ export function ProductSheet({ item, date, meal, onClose, onLog, onPlate, pickOn
     ${doc.brand || src || note ? html`<div class="hint" style="margin:-8px 0 10px">${[doc.brand, src, note].filter(Boolean).join(' · ')}</div>` : null}
     <div class="per100"><span>${per100Label}</span><span><b>${energy.fmt(per100.kcal)}</b> ${energy.unit}</span>
       <span>${t('food.macro.p').slice(0, 1)} <b>${fmtNum(per100.protein || 0, 1)}</b></span><span>${t('food.macro.f').slice(0, 1)} <b>${fmtNum(per100.fat || 0, 1)}</b></span><span>${t('food.macro.c').slice(0, 1)} <b>${fmtNum(per100.carbs || 0, 1)}</b></span>${per100.fiber != null ? html`<span>${t('food.fibAbbr')} <b>${fmtNum(per100.fiber, 1)}</b></span>` : null}</div>
-    ${item.kind === 'recipe' ? html`<div class="pills" style="margin:0 0 12px">
+    ${item.kind === 'recipe' && recipeSummary(repos, doc).totals.weight > 0 ? html`<div class="pills" style="margin:0 0 12px">
         <button class=${'pill' + (mode === 'servings' ? ' on' : '')} onClick=${() => { setMode('servings'); setQty(1); }}>${t('food.recipe.servings')}</button>
         <button class=${'pill' + (mode === 'grams' ? ' on' : '')} onClick=${() => { setMode('grams'); setQty(100); }}>${t('food.recipe.grams')}</button>
       </div>`

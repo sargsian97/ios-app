@@ -22,7 +22,7 @@ import { toDisplay, fromDisplay } from '../../../domain/units.js';
 export function ExerciseLibrary() {
   const { repos } = useApp();
   useData(['workoutLogs']);
-  const s = useExerciseSearch({ logs: repos.workout.list() });
+  const s = useExerciseSearch({ logs: repos.workout.list(), keep: true });
   const [source, setSource] = useState('');
   const [limit, setLimit] = useState(80);
   const rows = source === 'archived' ? filterExercises(s.cat.list, { archived: 'only' }).filter((e) => !s.q || e.name.toLowerCase().includes(s.q.toLowerCase()))
@@ -175,10 +175,13 @@ export function ExerciseEditor({ route }) {
     <div class="card pad">
       <${Field} label=${t('train.ex.name')}><input value=${d.name} onInput=${(e) => set({ name: e.currentTarget.value })} onBlur=${() => { if (isNew && !d.primaryMuscles.length && d.name.trim()) { const g = guessFromName(d.name); set(Object.assign({}, g, { name: d.name, synonymsText: d.synonymsText, instructions: d.instructions })); } }}/><//>
       <${Field} label=${t('train.ex.synonyms')} hint=${t('train.ex.synonymsHint')}><input value=${d.synonymsText} onInput=${(e) => set({ synonymsText: e.currentTarget.value })}/><//>
-      <${Segmented} label=${t('train.ex.type')} value=${d.type} onChange=${(v) => set({ type: v })} options=${EX_TYPES.map((k) => [k, typeLabel(k)])}/>
+      <div class="lbl">${t('train.ex.type')}</div>
+      <div class="wk-chips pick" role="radiogroup" aria-label=${t('train.ex.type')}>${EX_TYPES.map((k) => html`<button type="button" role="radio" aria-checked=${d.type === k} class=${'chip' + (d.type === k ? ' on' : '')} onClick=${() => set({ type: k })}>${typeLabel(k)}</button>`)}</div>
       <label class="fld"><span class="lbl">${t('train.ex.pattern')}</span><select value=${d.pattern} onChange=${(e) => set({ pattern: e.currentTarget.value })}>${PATTERNS.map((k) => html`<option value=${k}>${patternLabel(k)}</option>`)}</select></label>
-      <${Segmented} label=${t('train.ex.region')} value=${d.region} onChange=${(v) => set({ region: v })} options=${['upper', 'lower', 'core', 'full'].map((k) => [k, regionLabel(k)])}/>
-      <${Segmented} label=${t('train.ex.laterality')} value=${d.laterality} onChange=${(v) => set({ laterality: v, perSide: v === 'unilateral' ? true : d.perSide })} options=${['bilateral', 'unilateral', 'alternating'].map((k) => [k, lateralityLabel(k)])}/>
+      <div class="lbl" style="margin-top:14px">${t('train.ex.region')}</div>
+      <div class="wk-chips pick" role="radiogroup" aria-label=${t('train.ex.region')}>${['upper', 'lower', 'core', 'full'].map((k) => html`<button type="button" role="radio" aria-checked=${d.region === k} class=${'chip' + (d.region === k ? ' on' : '')} onClick=${() => set({ region: k })}>${regionLabel(k)}</button>`)}</div>
+      <div class="lbl" style="margin-top:14px">${t('train.ex.laterality')}</div>
+      <div class="wk-chips pick" role="radiogroup" aria-label=${t('train.ex.laterality')}>${['bilateral', 'unilateral', 'alternating'].map((k) => html`<button type="button" role="radio" aria-checked=${d.laterality === k} class=${'chip' + (d.laterality === k ? ' on' : '')} onClick=${() => set({ laterality: k, perSide: k === 'unilateral' ? true : d.perSide })}>${lateralityLabel(k)}</button>`)}</div>
     </div>
     <div class="card pad">
       <div class="lbl">${t('train.ex.primary')}</div>

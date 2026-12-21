@@ -2,7 +2,7 @@
    быстрые действия, приёмы пищи (или таймлайн по часам),
    «как в прошлый раз» для пустого приёма, свайп-удаление с «Отменить», выделение записей (копировать,
    перенести, удалить), шторка «Разбор дня» (цель, БЖУ, расход, неделя, отметки, заметка). */
-import { html, useApp, useData, useState, useEffect, navigate, todayYmd, keyboardSoon, goBack, canGoBack, prevTitle } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, navigate, todayYmd, keyboardSoon, goBack } from '../../core.js';
 import { Page, Sheet, Field, Stepper } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t, fmtNum, fmtSigned } from '../../../i18n/index.js';
@@ -15,7 +15,11 @@ import { scaleNutrients, roundNutrients } from '../../../data/models/nutrients.j
 import { toast } from '../../toast.js';
 
 /* Адрес дневника на дату */
-export function dayPath(date) { return date === todayYmd() ? '/food' : '/food?d=' + date; }
+/* from: 'history' — день открыт из «Истории», в шапке будет путь обратно */
+export function dayPath(date, from = null) {
+  const q = [date === todayYmd() ? null : 'd=' + date, from ? 'from=' + from : null].filter(Boolean);
+  return '/food' + (q.length ? '?' + q.join('&') : '');
+}
 
 export function FoodDiary({ route }) {
   const app = useApp();
@@ -26,10 +30,10 @@ export function FoodDiary({ route }) {
   const date = route.query.d || todayYmd();
   const today = date === todayYmd();
   /* сегодняшний день — без даты в адресе: иначе завтра приложение откроется на вчера */
-  const setDate = (d) => navigate(dayPath(d), { replace: true });
+  const setDate = (d) => navigate(dayPath(d, route.query.from), { replace: true });
   const addPath = (m, tm) => '/food/add?m=' + m + (today ? '' : '&d=' + date) + (tm ? '&t=' + tm : '');
   /* день открыли из «Истории» — нужен путь обратно: у вкладки своей кнопки «назад» нет */
-  const [fromHistory] = useState(() => !!route.query.d && canGoBack() && prevTitle() === t('more.history'));
+  const fromHistory = route.query.from === 'history';
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState(new Set());
   const [edit, setEdit] = useState(null);
@@ -73,14 +77,14 @@ export function FoodDiary({ route }) {
   async function repeatMeal(meal, lm) {
     const copies = copyEntries(lm.entries, [date], { newId: uid }).map((c) => Object.assign({}, c, { meal }));
     await store.batch(copies.map((c) => repos.foodEntry.putOp(c)));
-    toast({ text: t('food.copyTitle', { count: copies.length }) + ' · ' + t(MEAL_KEY[meal]), action: { label: t('common.undo'), run: () => store.batch(copies.map((c) => repos.foodEntry.removeOp(c.id))) } });
+    toast({ text: t('food.copied', { count: copies.length }) + ' · ' + t(MEAL_KEY[meal]), action: { label: t('common.undo'), run: () => store.batch(copies.map((c) => repos.foodEntry.removeOp(c.id))) } });
   }
 
   const prev = repos.foodEntry.byDate(addDays(date, -1));
   async function copyYesterday() {
     const copies = copyEntries(prev, [date], { newId: uid });
     await store.batch(copies.map((c) => repos.foodEntry.putOp(c)));
-    toast({ text: t('food.copyTitle', { count: copies.length }), action: { label: t('common.undo'), run: () => store.batch(copies.map((c) => repos.foodEntry.removeOp(c.id))) } });
+    toast({ text: t('food.copied', { count: copies.length }), action: { label: t('common.undo'), run: () => store.batch(copies.map((c) => repos.foodEntry.removeOp(c.id))) } });
   }
 
   const view = dp.diaryView === 'timeline' ? 'timeline' : 'classic';

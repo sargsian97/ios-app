@@ -101,7 +101,7 @@ export function TrainHome({ route }) {
         </div>` : html`
         <div class="rl">${t('train.today')}</div>
         <p class="hint" style="margin:4px 0 12px">${t('train.noPlans')}</p>
-        <div class="tn-acts"><button class="primary grow" disabled=${!cat.ready} onClick=${() => start(null)}>${t('train.empty')}</button><button class="tn-alt" onClick=${() => navigate('/train/plan/new')}>${t('train.plan.new')}</button></div>`}
+        <div class="tn-acts col"><button class="primary" disabled=${!cat.ready} onClick=${() => start(null)}>${t('train.empty')}</button><button class="tn-alt" onClick=${() => navigate('/train/plan/new')}>${t('train.plan.new')}</button></div>`}
     </div>` : null}
 
     <button class="wk-cardio" onClick=${() => setCardio(true)}><${Icon} name="heart"/>${t('train.act.cardioLog')}</button>

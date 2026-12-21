@@ -56,13 +56,16 @@ export function recipeTotals(recipe, resolve, seen = new Set()) {
   (recipe.ingredients || []).forEach((ing) => {
     const amount = Number(ing.amount) || 0;
     const doc = ing.ref && ing.ref.id ? resolve(ing.ref.kind, ing.ref.id) : null;
-    /* штучный ингредиент: калории известны, вес — нет, поэтому вес блюда без «веса готового» посчитать нельзя */
-    if (doc && ing.ref.kind === 'food' && baseUnit(doc) === 'piece') unweighed = true; else rawWeight += amount;
+    /* штучный ингредиент: калории известны, вес — нет, поэтому вес блюда без «веса готового» посчитать нельзя.
+       Так же с вложенным рецептом, который записан порциями (amount пуст) */
+    const portions = doc && ing.ref.kind === 'recipe' && !(amount > 0) ? Number(ing.quantity) || 0 : 0;
+    if (doc && ing.ref.kind === 'food' && baseUnit(doc) === 'piece' || portions) unweighed = true; else rawWeight += amount;
     if (!doc) { missing.push(ing.name || (ing.ref && ing.ref.id) || '?'); return; }
     if (ing.ref.kind === 'recipe') {
       const sub = recipeTotals(doc, resolve, path);
       missing.push(...sub.missing);
-      if (sub.weight > 0) nutrients = addNutrients(nutrients, scaleNutrients(sub.nutrients, amount / sub.weight));
+      if (portions) nutrients = addNutrients(nutrients, recipePortion(doc, sub, { servings: portions }));
+      else if (sub.weight > 0) nutrients = addNutrients(nutrients, scaleNutrients(sub.nutrients, amount / sub.weight));
     } else {
       nutrients = addNutrients(nutrients, foodNutrients(doc, amount));
     }
@@ -288,7 +291,8 @@ export function explodeRecipeEntry(entry, resolve, seen = new Set()) {
       const sub = resolve('recipe', ing.ref.id);
       if (!sub) return;
       const st = recipeTotals(sub, resolve);
-      const fake = { ref: ing.ref, amount, nutrients: st.weight > 0 ? roundNutrients(scaleNutrients(st.nutrients, amount / st.weight), 2) : {} };
+      const portions = !(ing.amount > 0) && ing.quantity > 0 ? ing.quantity * share : 0; /* записан порциями, без веса */
+      const fake = { ref: ing.ref, amount, nutrients: portions ? recipePortion(sub, st, { servings: portions }) : st.weight > 0 ? roundNutrients(scaleNutrients(st.nutrients, amount / st.weight), 2) : {} };
       out.push(...explodeRecipeEntry(fake, resolve, new Set([...seen, recipe.id])));
       return;
     }

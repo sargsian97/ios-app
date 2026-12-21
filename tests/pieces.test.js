@@ -71,3 +71,14 @@ test('модели: штуки проходят проверку, старые �
   assert.equal(old.unit, 'g'); assert.equal(old.amount, 110); assert.equal(old.servingLabel, '');
   assert.equal(FoodEntry.normalize({ id: 'e', date: '2026-10-01', time: '09:00', amount: 2, unit: 'piece' }).unit, 'piece');
 });
+
+test('вложенный рецепт без веса входит порциями, а не нулём калорий', () => {
+  const filling = { id: 'f', name: 'Начинка', servings: 2, ingredients: [{ ref: { kind: 'food', id: 'bun' }, name: 'Булочка', amount: 2 }] };
+  const dish = { id: 'd', name: 'Блюдо', servings: 1, ingredients: [{ ref: { kind: 'recipe', id: 'f' }, name: 'Начинка', amount: 0, servingId: 'serving', quantity: 1 }, { ref: { kind: 'food', id: 'egg' }, name: 'Яйцо', amount: 55 }] };
+  const resolve = (k, id) => ({ bun, egg, f: filling }[id]);
+  const t = recipeTotals(dish, resolve);
+  assert.equal(Math.round(t.nutrients.kcal), Math.round(280 + 78.65));
+  assert.equal(t.unweighed, true); assert.equal(t.weight, 0);
+  const parts = explodeRecipeEntry({ ref: { kind: 'recipe', id: 'd' }, nutrients: t.nutrients }, (k, id) => (id === 'd' ? dish : resolve(k, id)));
+  assert.deepEqual(parts.map((x) => [x.name, x.amount, x.unit]), [['Булочка', 1, 'piece'], ['Яйцо', 55, 'g']]);
+});

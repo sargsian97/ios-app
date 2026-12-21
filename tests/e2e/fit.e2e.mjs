@@ -16,7 +16,7 @@ const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ['/', '/food
   '/train', '/train/gyms', '/train/history', '/train/levels', '/train/library', '/train/plans', '/train/plates', '/train/program/new', '/train/programs', '/train/settings',
   '/body', '/body/cycle', '/body/history', '/body/photos', '/body?open=weigh',
   '/more', '/more/about', '/more/backup', '/more/checkin-settings', '/more/expenditure', '/more/goal', '/more/history', '/more/micro', '/more/profile', '/more/settings', '/more/templates',
-  '/checkin', '/onboarding'];
+  '/checkin', '/onboarding', '/train/exercise-edit/new', '/train/plan/new', '/train/session'];
 const WIDTHS = (process.env.WIDTHS || '375,390').split(',').map(Number);
 
 const PORT = Number(process.env.PORT) || 8770 + (SC === 'dark' ? 1 : 0);

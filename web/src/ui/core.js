@@ -51,15 +51,15 @@ export function parseHash(h) {
 }
 
 /* Глубина (сколько переходов можно отменить) лежит в history.state: так её не сбивают системный жест «назад»
-   и перезагрузка. trail — названия экранов на пути сюда, для честной подписи у кнопки «назад». */
+   и перезагрузка. Там же prev — название экрана, с которого пришли, для честной подписи у кнопки «назад».
+   Переход — через pushState, а не location.hash: присвоение hash вызывает popstate с пустым state и сбивает глубину. */
 const stateDepth = () => { try { return Math.max(0, Number(history.state && history.state.depth) || 0); } catch (e) { return 0; } };
 let depth = typeof history === 'undefined' ? 0 : stateDepth();
 let screenTitle = '';
-const trail = [];
-if (typeof window !== 'undefined') window.addEventListener('popstate', () => { depth = stateDepth(); trail.length = Math.min(trail.length, depth); });
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { depth = stateDepth(); });
 export function setScreenTitle(s) { screenTitle = s; }
-/* Название экрана, на который вернёт «назад»; null — неизвестно (холодный старт, перезагрузка) */
-export function prevTitle() { return depth > 0 ? trail[depth - 1] || null : null; }
+/* Название экрана, на который вернёт «назад»; null — возвращаться некуда */
+export function prevTitle() { return depth > 0 && history.state ? history.state.prev || null : null; }
 export function canGoBack() { return depth > 0; }
 /* прокрутка: при переходе вперёд — наверх, при «Назад» — туда, где были, при replace — не трогаем */
 const scrollPos = new Map();
@@ -70,15 +70,12 @@ export function navigate(path, { replace = false } = {}) {
   if (location.hash === target) return;
   scrollPos.set(location.hash, window.scrollY);
   navKind = replace ? 'replace' : 'push';
-  if (replace) { history.replaceState({ depth }, '', target); window.dispatchEvent(new HashChangeEvent('hashchange')); }
-  else {
-    const next = depth + 1;
-    trail.length = depth; trail[depth] = screenTitle;
-    location.hash = target;
-    depth = next;
-    history.replaceState({ depth }, '');
-  }
+  if (replace) history.replaceState({ depth, prev: prevTitle() }, '', target);
+  else { history.pushState({ depth: depth + 1, prev: screenTitle }, '', target); depth++; }
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
+/* Экран открыт возвратом (кнопкой или жестом), а не переходом вперёд: можно восстановить, что на нём было */
+export function cameBack() { return navKind === 'pop'; }
 
 /* Куда прокрутить после смены адреса: число или null (не трогать) */
 export function takeScroll(hash) {

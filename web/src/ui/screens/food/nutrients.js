@@ -9,6 +9,7 @@ import { addDays, weekStart } from '../../../data/journal.js';
 import { dayBudget, microTargets } from '../../food/budget.js';
 import { dayTotals } from '../../../domain/nutrition.js';
 import { nutrientLabel, unitLabel } from '../../food/labels.js';
+import { useEnergy } from '../../food/parts.js';
 
 const GROUPS = [['macro', 'food.nut.macros'], ['carbs', 'food.group.carbs'], ['fats', 'food.group.fats'], ['protein', 'food.group.protein'], ['vitamins', 'food.group.vitamins'], ['minerals', 'food.group.minerals'], ['other', 'food.group.other']];
 const groupOf = (k) => { const g = (NUTRIENT_UNITS[k] || {}).group; return g === 'energy' ? 'macro' : g || 'other'; };
@@ -16,6 +17,7 @@ const groupOf = (k) => { const g = (NUTRIENT_UNITS[k] || {}).group; return g ===
 export function Nutrients({ route }) {
   const app = useApp();
   const { repos } = app;
+  const energy = useEnergy();
   useData(['foodEntries', 'dayEntries', 'profile', 'microGoals', 'dayTargets', 'expenditureSettings', 'scaleEntries', 'workoutLogs', 'stepsEntries']);
   const today = todayYmd();
   const date = route.query.d || today;
@@ -34,7 +36,7 @@ export function Nutrients({ route }) {
   const keys = Object.keys(NUTRIENT_UNITS).filter((k) => !['protein_animal', 'protein_plant'].includes(k));
   const rep = nutrientReport(entries, goals, keys);
   const score = completenessScore({ rows: rep.rows.filter((r) => groupOf(r.key) !== 'macro') });
-  const fmtV = (v, k) => fmtNum(v, v < 10 ? 1 : 0) + ' ' + unitLabel(NUTRIENT_UNITS[k].unit);
+  const fmtV = (v, k) => k === 'kcal' ? energy.fmt(v) + ' ' + energy.unit : fmtNum(v, v < 10 ? 1 : 0) + ' ' + unitLabel(NUTRIENT_UNITS[k].unit);
   const title = period === 'day' ? fmtDate(date, 'long') : fmtDate(from) + ' – ' + fmtDate(to);
   return html`<${Page} title=${t('food.nut.title')} back=${'/food?d=' + date} backLabel=${t('nav.food')}>
     <${Segmented} value=${period} onChange=${setPeriod} options=${[['day', t('food.nut.day')], ['week', t('food.nut.week')], ['month', t('food.nut.month')]]}/>

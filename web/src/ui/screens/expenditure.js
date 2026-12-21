@@ -96,7 +96,7 @@ function JournalSettings({ app, today }) {
   const active = dayBudget(app, today).source === 'journal';
   return html`<div class="card pad">
     <p class="hint" style="margin:0 0 12px">${t('tdee.journal.hint')} ${active ? t('tdee.journal.active') : t('tdee.journal.inactive')}</p>
-    <div class="grid2">
+    <div class="grid2 end">
       ${JOURNAL_FIELDS.map(([k, mode, digits]) => html`<label class="fld"><span class="lbl">${t(JK + k)}</span>
         <${NumIn} mode=${mode} digits=${digits} value=${es[k]} placeholder=${def(k)} label=${t(JK + k)} onCommit=${(v) => repos.expenditureSettings.update({ [k]: v })}/></label>`)}
     </div>

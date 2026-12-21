@@ -51,7 +51,13 @@ export function fiberTarget(app, date) {
   return g && g.target > 0 ? g.target : JOURNAL_DEFAULTS.fiber;
 }
 
-/* Цель дня: { source: 'program' | 'journal', kcal, protein, fat, carbs, fiber, journal? } */
+/* В запасном расчёте задано хоть одно своё число (пустые поля — значения по умолчанию) */
+function hasOwnSettings(repos) {
+  const s = repos.expenditureSettings.get();
+  return ['baseKcal', 'trainKcal', 'gymSteps', 'kcalPer1000Steps', 'corrPct', 'offsetKcal', 'proteinG', 'fatG', 'fiberG', 'stepLenM'].some((k) => s[k] != null);
+}
+
+/* Цель дня: { source: 'program' | 'journal' | 'none', kcal, protein, fat, carbs, fiber, journal? } */
 export function dayBudget(app, date) {
   const { store, repos } = app;
   const c = ensure(store, todayYmd());
@@ -59,7 +65,10 @@ export function dayBudget(app, date) {
   let out;
   const dt = repos.dayTarget.on(date, weekdayOf(date));
   const fiber = fiberTarget(app, date);
-  if (dt && dt.kcal) {
+  if (!(dt && dt.kcal) && !repos.foodEntry.list().length && !hasOwnSettings(repos)) {
+    /* ни программы, ни еды, ни своих настроек: цель была бы числом из головы */
+    out = { source: 'none', kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0 };
+  } else if (dt && dt.kcal) {
     out = { source: 'program', kcal: dt.kcal, protein: dt.protein, fat: dt.fat, carbs: dt.carbs, fiber };
   } else {
     const b = journalBurnFor(app, date);

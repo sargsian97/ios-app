@@ -110,7 +110,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .row{display:flex;align-items:center;gap:8px}
 .grow{flex:1;min-width:0}
 .stack{display:flex;flex-direction:column;gap:8px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;align-items:end}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.grid2.end{align-items:end}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px 10px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .grid4 input{padding:0 8px;text-align:center}
@@ -577,7 +578,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .chk.on{background:var(--ok);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--ok) 40%,transparent)}
 .wk-chk{width:46px;height:44px}
 .wk-chk .i{width:22px;height:22px;stroke-width:2.6}
-.wk-cardio{margin-top:6px}
+.wk-cardf{margin-top:6px}
 .wk-note{margin-top:8px;min-height:60px}
 .wk-add{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 12px}
 .wk-fix{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#FFCC00 18%,var(--card));font-size:13px;color:var(--ink2)}

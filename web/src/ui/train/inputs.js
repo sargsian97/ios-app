@@ -90,7 +90,7 @@ export function CardioFields({ e, onEx }) {
   const c = e.cardio || {};
   const set = (k, v) => onEx({ cardio: Object.assign({ inSteps: true }, c, { [k]: v }) });
   const F = [['speedKmh', 'cardio.speed', 1], ['inclinePct', 'cardio.incline', 1], ['avgHr', 'cardio.avgHr', 0], ['maxHr', 'cardio.maxHr', 0], ['kcalWatch', 'cardio.kcalWatch', 0], ['kcal', 'cardio.kcal', 0], ['steps', 'cardio.steps', 0]];
-  return html`<div class="grid2 wk-cardio">
+  return html`<div class="grid2 wk-cardf">
     ${F.map(([k, l, d]) => html`<label class="fld"><span class="lbl">${t(l)}</span><${NumIn} mode=${d ? 'decimal' : 'numeric'} digits=${d} value=${c[k]} label=${t(l)} onCommit=${(v) => set(k, v == null ? null : d ? v : Math.round(v))}/></label>`)}
     <label class="fld"><span class="lbl">${t('cardio.inSteps')}</span><button class=${'sw' + (c.inSteps !== false ? ' on' : '')} role="switch" aria-checked=${c.inSteps !== false} aria-label=${t('cardio.inSteps')} onClick=${() => set('inSteps', c.inSteps === false)}><i></i></button></label>
   </div>`;

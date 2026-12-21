@@ -71,7 +71,7 @@ export function History({ route }) {
   }
 
   /* без программы и без единой записи еды цель и расход были бы числами «из головы» */
-  const known = budget.source === 'program' || foodDays.size > 0;
+  const known = budget.source !== 'none';
 
   async function deleteDay() {
     setAsk(false);
@@ -107,9 +107,9 @@ export function History({ route }) {
     <div class="card pad hist-day">
       <div class="rl">${fmtDate(sel, 'full')}</div>
       <div class="list" style="margin-top:8px">
-        <button class="lrow" type="button" onClick=${() => navigate(dayPath(sel))}>
+        <button class="lrow" type="button" onClick=${() => navigate(dayPath(sel, 'history'))}>
           <span class="lico" style="--cc:var(--k-food)"><${Icon} name="food"/></span>
-          <span class="ltext"><span class="ll">${t('hist.food')}</span><span class="ls">${entries.length ? t('hist.foodV', { kcal: energy.fmt(totals.kcal), entries: t('food.days.entries', { count: entries.length }) }) : hasFood ? energy.fmt(totals.kcal) + ' ' + energy.unit + ' · ' + t('food.flag.manual') : t('hist.noFood')}</span></span>
+          <span class="ltext"><span class="ll">${t('hist.food')}</span><span class="ls">${entries.length ? t('hist.foodV', { kcal: energy.fmt(totals.kcal), u: energy.unit, entries: t('food.days.entries', { count: entries.length }) }) : hasFood ? energy.fmt(totals.kcal) + ' ' + energy.unit + ' · ' + t('food.flag.manual') : t('hist.noFood')}</span></span>
           <${Icon} name="right" cls="chev"/></button>
         ${logs.length ? logs.map((w) => { const sum = workoutSummary(w); return html`<button class="lrow" type="button" onClick=${() => navigate('/train/log/' + w.id)}>
           <span class="lico" style="--cc:var(--k-str)"><${Icon} name="train"/></span>

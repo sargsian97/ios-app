@@ -122,7 +122,7 @@ export function Checkin() {
       <div class="kv"><span>${t('ci.weigh.trend')}</span><span>${w.last ? fmtFix(toDisplay('weight', w.last.trend, units), 1) + ' ' + wu : '—'}</span></div>
       <div class="kv"><span>${t('ci.weigh.week')}</span><span>${weekChange == null ? '—' : (weekChange > 0 ? '+' : weekChange < 0 ? '−' : '') + fmtNum(Math.abs(toDisplay('weight', weekChange, units)), 2) + ' ' + wu}</span></div>
     </div>
-    ${m.stale ? html`<p class="hint">${t('ci.weigh.stale')}</p><${Field} label=${t('body.weightIn', { u: wu })}><input class="bigin" inputmode="decimal" value=${weigh} onInput=${(e) => setWeigh(e.currentTarget.value)}/><//>` : html`<p class="hint">${t('ci.weigh.ok', { d: fmtDate(m.lastWeigh) })}</p>`}`;
+    ${m.stale ? html`<p class="hint">${t('ci.weigh.stale')}</p><${Field} label=${t('body.weightIn', { u: wu })}><input class="bigin" inputmode="decimal" value=${weigh} onInput=${(e) => setWeigh(e.currentTarget.value)}/><//>` : html`<p class="hint">${t('ci.weigh.ok', { d: fmtDate(m.lastWeigh, 'dm') })}</p>`}`;
   else if (m.id === 'partial') body = html`<h1>${t('ci.partial.title')}</h1><p class="hint">${t('ci.partial.text', { p: Math.round(CHECKIN_PARTIAL_SHARE * 100) })}</p>
     <div class="list">${m.dates.map((d) => html`<div class="lrow"><span class="ltext"><span class="ll">${fmtDate(d, 'long')}</span><span class="ls">${energy.fmt(kcalOf(d))} ${energy.unit}</span></span>
       <button type="button" role="switch" aria-checked=${partial.has(d)} aria-label=${t('food.flag.partial')} class=${'sw' + (partial.has(d) ? ' on' : '')} onClick=${() => { const s = new Set(partial); if (s.has(d)) s.delete(d); else s.add(d); setPartial(s); }}><i></i></button></div>`)}</div>
