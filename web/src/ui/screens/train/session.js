@@ -276,7 +276,10 @@ export function TrainSession() {
         stepLabel: kind === 'weight' ? (step ? fmtNum(step, 1) : t('train.keybar.gym')) : '1',
         onStep: (dir) => {
           const set = cur().sets[si], tg = set.target || {};
-          if (kind === 'weight') { const w = set.weight != null ? set.weight : tg.weight != null ? tg.weight : 0; a.updSet(ei, si, { weight: nextLoad(w, loads, dir, fromDisplay('weight', 2.5, a.units)) }); /* шаг — в единицах экрана */ }
+          if (kind === 'weight') { const w = set.weight != null ? set.weight : tg.weight != null ? tg.weight : 0; 
+            /* без списка весов шаг — 2,5 в единицах экрана: в фунтах 100 → 102,5 */
+            const near = Math.round(toDisplay('weight', w, a.units) * 100) / 100;
+            a.updSet(ei, si, { weight: step ? fromDisplay('weight', Math.max(0, near + dir * step), a.units) : nextLoad(w, loads, dir) });  }
           else { const r = set.reps != null ? set.reps : tg.reps != null ? tg.reps : 0; a.updSet(ei, si, { reps: Math.max(0, Math.round(r + dir)) }); }
         },
         onNext: () => { const el = document.activeElement; if (el && el.tagName === 'INPUT') focusNext(el); },
