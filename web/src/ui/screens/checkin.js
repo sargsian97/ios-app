@@ -1,7 +1,7 @@
 /* Еженедельный чек-ин (спецификация, 1.3): модули по ситуации — введение, взвешивание, неполные дни,
    голодание, перерыв, обновление программы с объяснением. Настройки: день недели и модули. */
 import { html, useApp, useData, useState, useMemo, navigate, todayYmd } from '../core.js';
-import { Card, Field, Toggle, Page, List } from '../kit.js';
+import { Card, Field, Toggle, Page, List, Segmented } from '../kit.js';
 import { Icon } from '../icons.js';
 import { t, fmtNum, fmtFix, fmtSigned, fmtDate } from '../../i18n/index.js';
 import { toDisplay, fromDisplay, unitKey } from '../../domain/units.js';
@@ -179,9 +179,9 @@ export function CheckinSettings() {
   const history = repos.checkIn.list().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   return html`<${Page} title=${t('ci.settings')} back="/more/goal" backLabel=${t('goal.title')}>
     <${Card} title=${t('ci.day')} icon="cal" color="var(--k-plan)">
-      <div class="chips">${WD.map((k, i) => html`<button class=${'chip' + (dp.checkInWeekday === i ? ' on' : '')} onClick=${() => repos.dietProfile.update({ checkInWeekday: i })}>${t(k)}</button>`)}</div>
-      <div class="hint">${s.next ? t('ci.next', { d: fmtDate(s.next, 'long') }) : t('ci.noProgram')}</div>
-      ${s.program ? html`<button class="small" style="margin-top:10px" onClick=${() => navigate('/checkin')}>${t('ci.now')}</button>` : null}
+      <${Segmented} value=${dp.checkInWeekday} onChange=${(v) => repos.dietProfile.update({ checkInWeekday: v })} options=${WD.map((k, i) => [i, t(k)])}/>
+      <div class="hint">${!s.program ? t('ci.noProgram') : s.due ? t('ci.dueNow') : s.next ? t('ci.next', { d: fmtDate(s.next, 'long') }) : ''}</div>
+      ${s.program ? html`<button class=${s.due ? 'primary' : ''} style="width:100%;margin-top:12px" onClick=${() => navigate('/checkin')}>${t('ci.now')}</button>` : null}
     <//>
     <${Card} title=${t('ci.modules')} icon="list" color="#14B8A6">
       ${CHECKIN_MODULES.filter((id) => id !== 'notices').map((id) => html`<div style="margin-bottom:12px"><${Toggle} on=${!st[id] || st[id].enabled !== false} onChange=${(v) => setMod(id, v)} label=${t(MOD_T[id])}/></div>`)}

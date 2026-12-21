@@ -64,5 +64,6 @@ export function fmtDate(ymd, style = 'short') {
     : style === 'dm' ? { day: 'numeric', month: 'long' }
     : style === 'month' ? { month: 'long', year: 'numeric' }
     : { day: 'numeric', month: 'short' };
-  return new Intl.DateTimeFormat(locale(), o).format(d);
+  const s = new Intl.DateTimeFormat(locale(), o).format(d);
+  return style === 'month' ? s.replace(/\s*г\.$/, '') : s; /* «декабрь 2026», без «г.» */
 }

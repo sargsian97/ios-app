@@ -95,7 +95,7 @@ export function RecipeEditor({ route }) {
       ${cycle ? html`<div class="banner warnb">${t('food.recipe.cycle')}</div>` : null}
       <div class="kv"><span>${t('food.recipe.total')}</span><span>${energy.fmt(totals.nutrients.kcal || 0)} ${energy.unit}</span></div>
       <div class="kv"><span>${t('food.recipe.oneServing')}</span><span>${energy.fmt(perServing.kcal || 0)} ${energy.unit}</span></div>
-      <div class="hint" style="margin:-4px 0 6px">${macroLine(perServing)}</div>
+      <div class="hint">${macroLine(perServing)}</div>
       ${per100.kcal != null ? html`<div class="kv"><span>${t('food.per100')}</span><span>${energy.fmt(per100.kcal)} ${energy.unit}</span></div>` : totals.unweighed ? html`<div class="hint">${t('food.recipe.unweighed')}</div>` : null}
       ${totals.missing.length ? html`<div class="hint warn">${t('food.recipe.missingList', { list: totals.missing.join(', ') })}</div>` : null}
     <//>

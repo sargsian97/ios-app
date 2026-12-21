@@ -134,7 +134,10 @@ export function History({ route }) {
     </div>
 
     <${Card} title=${t('hist.month')} icon="cal" color="var(--k-cal)">
-      <div class="hint">${mn ? t('hist.monthV', { n: mn, e: energy.fmt(mEat / mn), b: energy.fmt(mBurn / mn), bal: fmtSigned(toE(mEat / mn) - toE(mBurn / mn)) }) : t('hist.monthNone')}</div>
+      ${mn ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${energy.fmt(mEat / mn)} ${energy.unit}</span></div>
+        <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${energy.fmt(mBurn / mn)} ${energy.unit}</span></div>
+        <div class="kv tot"><span>${t('tdee.avgBalance')}</span><span>${fmtSigned(toE(mEat / mn) - toE(mBurn / mn))} ${energy.unit}</span></div>
+        <div class="hint">${t('tdee.daysCounted', { count: mn })}</div>` : html`<div class="hint">${t('hist.monthNone')}</div>`}
     <//>
     <${StepsSheet} open=${stepsOpen} date=${sel} onClose=${() => setStepsOpen(false)}/>
     ${ask ? html`<${Confirm} text=${t('hist.deleteAsk', { d: fmtDate(sel, 'long') })} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(false)} onYes=${deleteDay}/>` : null}

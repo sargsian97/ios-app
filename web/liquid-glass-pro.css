@@ -95,7 +95,8 @@ h1{font-size:34px;line-height:41px;font-weight:700;letter-spacing:-.6px}
 .card::after,.list::after,.dtile::after,.mtile::after{display:none}
 .pad{padding:18px}
 .lrow{min-height:56px;padding:10px 16px}
-.lrow+.lrow:before{left:62px}
+.lrow+.lrow:before{left:16px}
+.lrow:has(>.lico)+.lrow:before{left:62px}
 .lico,.hci{width:32px;height:32px;border-radius:10px;color:var(--cc);background:color-mix(in srgb,var(--cc) 13%,transparent);background-image:none;box-shadow:none}
 .lico .i,.hci .i{color:var(--cc)}
 .kv+.hint{margin:8px 0 6px}
@@ -110,7 +111,7 @@ button.small::before,.chip::before,.pill::before{content:'';position:absolute;in
 .chip,.pill{position:relative}
 .chip{min-height:36px;border-radius:999px;color:var(--ink);background:var(--soft)}
 .sh-top .small.icn{color:var(--ink2);background:var(--soft)}
-.chip.on{background:var(--accent-fill);color:#fff}
+.chip.on,.chip.on:active{background:var(--accent-fill);color:#fff}
 button:active:not(:disabled){filter:none;transform:scale(.97);opacity:.84}
 .lrow:active:not(:disabled),.tab:active:not(:disabled){transform:none;opacity:1}
 .lrow:active:not(:disabled){background:var(--soft2)}
@@ -398,7 +399,6 @@ body:has(.sheet) .toast.toast.toast{top:calc(10px + env(safe-area-inset-top,0px)
 .addpage .pills.sub{margin:0 0 14px}
 .addpage .list{background:var(--surface);box-shadow:var(--rim),var(--drop)}
 .lrow.rrow{min-height:60px;padding:0 8px 0 16px}
-.lrow.rrow+.lrow.rrow:before{left:16px}
 /* полоска «Тарелка» и «Готово» */
 .platebar{background:var(--accent-fill);background-image:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .pc-acts{margin-top:10px}
@@ -556,7 +556,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .exrec .i{width:18px;height:18px;color:var(--t-str)}
 .exrec b{font-family:var(--num);font-size:clamp(18px,6vw,24px);font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .exrec small{font-size:12px;line-height:15px;color:var(--muted)}
-.exrec.gold{background:linear-gradient(180deg,color-mix(in srgb,var(--c-steps) 16%,transparent),var(--soft2));box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 .5px color-mix(in srgb,var(--c-steps) 25%,transparent)}
+.exrec.gold{background:linear-gradient(180deg,color-mix(in srgb,var(--c-steps) 20%,transparent),transparent),var(--surface)}
 .exrec.gold .i{color:var(--t-steps)}
 .exhist .lrow{min-height:62px}
 .exhist .ll::first-letter{text-transform:uppercase}
@@ -601,7 +601,7 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 
 /* ---------- 19. «Тело» (макет Body) ---------- */
 .top .hist{width:auto;border-radius:22px;padding:0 18px;font-size:16px;font-weight:600;color:var(--ink)}
-.whero{padding:18px;display:flex;flex-direction:column;gap:16px;border-radius:var(--r-xl);background:radial-gradient(130% 80% at 100% 0%,color-mix(in srgb,var(--k-body) 17%,transparent),transparent 62%),radial-gradient(90% 60% at 0% 0%,color-mix(in srgb,var(--k-body) 8%,transparent),transparent 70%),var(--surface);box-shadow:var(--rim),var(--drop)}
+.whero{padding:18px;display:flex;flex-direction:column;gap:16px;border-radius:var(--r-xl);background:radial-gradient(130% 80% at 100% 0%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 62%),radial-gradient(90% 60% at 0% 0%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 70%),var(--surface);box-shadow:var(--rim),var(--drop)}
 .whero .wh-top{align-items:flex-start}
 .whero .wh-v b{font-family:var(--num);font-size:56px;line-height:60px;font-weight:700;letter-spacing:-1.8px}
 .whero .wh-v small{font-size:20px}
@@ -666,6 +666,9 @@ svg.radd{min-width:0;width:36px;height:36px;padding:8px;margin:0}
 .bphoto>.hint{display:none}
 
 /* ---------- 20. Внутренние экраны ---------- */
+.whero .tstatus{align-self:flex-start}
+.obicon{background:var(--accent-fill);background-image:none;box-shadow:none}
+:root:root .sw.on{background-color:#34C759;background-image:none}
 /* переключатель прямо на экране — с тем же зазором, что между карточками */
 .page>.segw,.page>.pills{margin-bottom:var(--gap)}
 .srcs{display:flex;flex-direction:column;gap:8px;margin:0 0 var(--gap)}

@@ -823,9 +823,6 @@ button.primary{background-image:linear-gradient(180deg,rgba(255,255,255,.26),rgb
 button.small:not(.primary):not(.danger){box-shadow:inset 0 1px 0 var(--hi)}
 button.ghost{background:var(--card);box-shadow:var(--edge),0 4px 12px -4px rgba(0,0,0,.15)}
 /* «наполненные» цветом элементы — глянцевый блик сверху */
-.chip.on,.mealchip,.chk.on,.ck.on,.gy-ic.on,.gy-bump.on,.keybar .go,.wk-filter .chip.on,.wk-chips.pick .chip.on,.opt.on .optck,.wk-ok,.cgrid .cc.on,.sw.on{
-  background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%)}
-.lico,.obicon{background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.2),0 4px 10px -3px rgba(0,0,0,.2)}
 .lico{border-radius:9px}
 
 /* 15.4 Карточки и списки */

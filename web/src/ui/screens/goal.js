@@ -4,8 +4,9 @@ import { html, useApp, useData, useState, useEffect, navigate, todayYmd } from '
 import { Page, Card, Sheet, Field, Segmented, List, Row } from '../kit.js';
 import { t, fmtNum, fmtFix, fmtDate } from '../../i18n/index.js';
 import { toDisplay, fromDisplay, unitKey } from '../../domain/units.js';
-import { planTargets, dayTargetDocs, targetDate, startingEstimate, microGoalDocs } from '../../domain/program.js';
-import { GOAL_RATES, GOAL_RATE_DEFAULT, forecastGoalDate, microGoals, ageOn, leanMass, NUTRIENTS } from '../../domain/calc/index.js';
+import { planTargets, dayTargetDocs, targetDate } from '../../domain/program.js';
+import { dayBudget, microTargets } from '../food/budget.js';
+import { GOAL_RATES, GOAL_RATE_DEFAULT, forecastGoalDate, leanMass, NUTRIENTS } from '../../domain/calc/index.js';
 import { useWeight } from './body/body.js';
 import { warnLabel } from './onboarding.js';
 import { DietOptions, ProteinOptions } from './program-options.js';
@@ -255,27 +256,25 @@ function ManualSheet({ open, program, targets, onClose }) {
 
 /* ---------- нормы микронутриентов ---------- */
 export function MicroGoals() {
-  const { repos, store } = useApp();
-  useData(['microGoals', 'profile', 'dayTargets']);
+  const app = useApp();
+  const { repos, store } = app;
+  useData(['microGoals', 'profile', 'dayTargets', 'expenditureSettings']);
   const [edit, setEdit] = useState(null);
   const [msg, setMsg] = useState('');
   const p = repos.profile.get();
-  const goals = repos.microGoal.list().reduce((m, g) => { m[g.id] = g; return m; }, {});
-  async function regen(all) {
-    setMsg('');
-    if (!p.sex || !p.birthDate) { setMsg(t('micro.needProfile')); return; }
-    const age = ageOn(p.birthDate, todayYmd());
-    let docs;
-    try { const dt = repos.dayTarget.on(todayYmd(), 0); docs = microGoalDocs(microGoals({ sex: p.sex, ageYears: age, kcal: dt ? dt.kcal : null }), all ? {} : goals); }
-    catch (e) { setMsg(e.message); return; }
-    await store.batch(docs.map((g) => repos.microGoal.putOp(g)));
+  /* нормы считаются по профилю на лету; хранятся только исправленные руками */
+  const dt = dayBudget(app, todayYmd());
+  const goals = microTargets(app, todayYmd(), dt && dt.kcal);
+  const own = repos.microGoal.list((g) => g.auto === false);
+  async function reset() {
+    await store.batch(own.map((g) => repos.microGoal.removeOp(g.id)));
     setMsg(t('micro.done'));
   }
   const groups = [['carbs', 'food.group.carbs'], ['fats', 'food.group.fats'], ['vitamins', 'food.group.vitamins'], ['minerals', 'food.group.minerals'], ['other', 'food.group.other']];
   const fmt = (v) => (v == null ? '—' : fmtNum(v, v < 10 ? 2 : 0));
   return html`<${Page} title=${t('micro.title')} back="/more/goal" backLabel=${t('goal.title')}>
     <div class="hint" style="margin:-6px 4px 12px">${t('micro.hint')}</div>
-    <div class="grid2" style="margin-bottom:12px"><button class="small" onClick=${() => regen(false)}>${Object.keys(goals).length ? t('micro.update') : t('micro.create')}</button><button class="small" onClick=${() => regen(true)}>${t('micro.resetAll')}</button></div>
+    ${!p.sex || !p.birthDate ? html`<button style="width:100%;margin-bottom:12px" onClick=${() => navigate('/more/profile')}>${t('food.nut.toProfile')}</button>` : own.length ? html`<button style="width:100%;margin-bottom:12px" onClick=${reset}>${t('micro.resetAll')}</button>` : null}
     ${msg ? html`<div class="banner">${msg}</div>` : null}
     ${groups.map(([g, label]) => html`<div class="ltitle">${t(label)}</div><div class="list">${NUTRIENTS.filter((x) => x.group === g).map((x) => {
       const v = goals[x.key];

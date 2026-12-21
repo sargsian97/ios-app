@@ -50,7 +50,7 @@ export function Expenditure() {
         ${a && a.days ? html`<div class="kv"><span>${t('tdee.avgIntake')}</span><span>${fmtNum(a.intake)} ${t('unit.kcal')}</span></div>
           <div class="kv"><span>${t('tdee.avgTdee')}</span><span>${fmtNum(a.tdee)} ${t('unit.kcal')}</span></div>
           <div class="kv tot"><span>${t('tdee.avgBalance')}</span><span>${fmtSigned(a.balance)} ${t('unit.kcal')}</span></div>
-          <div class="hint" style="margin:-2px 0 6px">${t('tdee.daysCounted', { count: a.days })}</div>` : html`<div class="hint">${t('tdee.noDays')}</div>`}`)}
+          <div class="hint">${t('tdee.daysCounted', { count: a.days })}</div>` : html`<div class="hint">${t('tdee.noDays')}</div>`}`)}
     <//>`}
     <${EnergyBalance} today=${today}/>
     <${Card} title=${t('tdee.how')} icon="info" color="var(--k-plan)">

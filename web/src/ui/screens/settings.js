@@ -32,7 +32,6 @@ export function Settings() {
         <${Segmented} label=${t('settings.units.distance')} value=${u.distance} onChange=${(v) => setU('distance', v)} options=${[['km', t('unit.km')], ['mi', t('unit.mi')]]}/>
         <${Segmented} label=${t('settings.units.clock')} value=${u.clock} onChange=${(v) => setU('clock', v)} options=${[['24h', t('settings.clock.24')], ['12h', t('settings.clock.12')]]}/>
       </div>
-      <div class="hint">${t('settings.units.legacy')}</div>
     <//>
 
     <div class="ltitle">${t('keys.title')}</div>

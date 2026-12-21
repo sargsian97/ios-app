@@ -18,17 +18,17 @@ export function FoodLibrary() {
   if (tab === 'fav') {
     list = repos.favorite.list().sort((a, b) => a.order - b.order).map((f) => ({ fav: f, doc: f.ref.kind === 'recipe' ? repos.recipe.get(f.ref.id) : repos.food.get(f.ref.id), kind: f.ref.kind })).filter((x) => x.doc);
   } else {
-    list = repos.food.list((f) => !f.archived && (tab === 'mine' ? ['user', 'legacy', 'ai'].includes(f.source) : ['off', 'usda', 'basic'].includes(f.source)))
+    list = repos.food.list((f) => !f.archived && (tab === 'mine' ? ['user', 'legacy', 'ai', 'basic'].includes(f.source) : ['off', 'usda'].includes(f.source)))
       .sort((a, b) => a.name.localeCompare(b.name)).map((doc) => ({ doc, kind: 'food' }));
   }
   if (s) list = list.filter((x) => (x.doc.name + ' ' + (x.doc.brand || '')).toLowerCase().includes(s));
   return html`<${Page} title=${t('food.library')} back="/food" backLabel=${t('nav.food')}
-      right=${html`<button class="small" onClick=${() => navigate('/food/new-food')}>${t('food.sc.new')}</button>`}>
+      right=${html`<button class="small icn" aria-label=${t('food.editor.title')} onClick=${() => navigate('/food/new-food')}><${Icon} name="plus"/></button>`}>
     <${Segmented} value=${tab} onChange=${setTab} options=${[['mine', t('food.lib.mine')], ['saved', t('food.lib.saved')], ['fav', t('food.tab.fav')]]}/>
     <div class="searchbox" style="margin-top:12px"><${Icon} name="search"/><input type="search" placeholder=${t('food.lib.search')} value=${q} onInput=${(e) => setQ(e.currentTarget.value)}/></div>
     ${list.length ? html`<div class="list results">${list.map((x) => html`<button class="lrow rrow" onClick=${() => navigate(x.kind === 'recipe' ? '/food/recipe/' + x.doc.id : '/food/item/' + x.doc.id)}>
       <span class="ltext"><span class="ll">${x.fav ? '★ ' : ''}${x.doc.name}</span><span class="ls">${x.kind === 'recipe' ? t('food.recipe.badge') : (x.doc.brand ? x.doc.brand + ' · ' : '') + per100Text(x.doc.nutrients, energy) + ' ' + perText(x.doc)}</span></span>
-      ${x.doc.source && !['user', 'legacy'].includes(x.doc.source) ? html`<span class="lbadge">${sourceLabel(x.doc.source)}</span>` : null}
+      ${x.doc.source && !['user', 'legacy', 'basic'].includes(x.doc.source) ? html`<span class="lbadge">${sourceLabel(x.doc.source)}</span>` : null}
       <${Icon} name="right" cls="chev"/></button>`)}</div>` : html`<div class="card pad empty">${t('food.lib.empty')}</div>`}
     <div class="hint" style="margin:0 6px">${t('food.lib.hint')}</div>
   <//>`;
@@ -62,7 +62,9 @@ export function FoodDays() {
   useData(['foodEntries', 'dayEntries']);
   const energy = useEnergy();
   const today = todayYmd();
-  const days = Array.from({ length: 60 }, (_, i) => addDays(today, -i));
+  /* 60 дней, но не раньше первой записи или отметки: пустой журнал — без списка из одних «нет записей» */
+  const firstDay = repos.foodEntry.dates().concat(repos.dayEntry.list().map((d) => d.id)).sort()[0] || today;
+  const days = Array.from({ length: 60 }, (_, i) => addDays(today, -i)).filter((d) => d >= firstDay);
   const save = (date, patch) => { const d = repos.dayEntry.get(date); return repos.dayEntry.save(Object.assign({}, d || { id: date }, patch, { id: date })); };
   return html`<${Page} title=${t('food.days')} back="/food" backLabel=${t('nav.food')}>
     <div class="hint" style="margin:-6px 4px 12px">${t('food.days.hint')}</div>

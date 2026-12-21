@@ -263,7 +263,7 @@ function BurnRows({ b, energy }) {
   const act = b.stepK + b.cardioNet + b.train;
   return html`<div class="kv"><span>${t('food.burn.bmr')}</span><span>${energy.fmt(b.base)}</span></div>
     <div class="kv"><span>${t('food.burn.activity')}</span><span>${energy.fmt(act)}</span></div>
-    <div class="hint" style="margin:-4px 0 6px">${t('food.burn.parts', { s: energy.fmt(b.stepK), c: energy.fmt(b.cardioNet), w: energy.fmt(b.train) })}</div>
+    <div class="hint">${t('food.burn.parts', { s: energy.fmt(b.stepK), c: energy.fmt(b.cardioNet), w: energy.fmt(b.train) })}</div>
     ${b.corr ? html`<div class="kv"><span>${t('food.burn.corr', { p: (b.corr > 0 ? '+' : '') + b.corr })}</span><span>${energy.fmt(b.burned - b.raw)}</span></div>` : null}
     <div class="kv tot"><span>${t('food.burn.total')}</span><span>${energy.fmt(b.burned)} ${energy.unit}</span></div>
     ${b.offset ? html`<div class="kv"><span>${t('food.burn.goal', { o: (b.offset > 0 ? '+' : '') + b.offset })}</span><span>${energy.fmt(b.goal)} ${energy.unit}</span></div>` : null}

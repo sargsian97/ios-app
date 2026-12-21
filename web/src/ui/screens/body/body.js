@@ -170,7 +170,7 @@ export function Body({ route }) {
     <${Card} title=${t('body.fat')} icon="target" color="var(--k-body)">
       <div class="kv"><span>${t('body.fat.manual')}</span><span>${manualFat ? fmtNum(manualFat.value, 1) + ' % · ' + fmtDate(manualFat.date) : '—'}</span></div>
       <div class="kv"><span>${t('body.fat.estimate')}</span><span>${est ? '≈ ' + fmtNum(est.pct, 1) + ' %' : '—'}</span></div>
-      ${est ? html`<div class="hint" style="margin:-4px 0 6px">${t('body.fat.methods', { list: est.methods.map((m) => fatMethodLabel(m.method) + ' ' + fmtNum(m.pct, 1)).join(' · ') })}</div>` : html`<div class="hint" style="margin:-4px 0 6px">${t('body.fat.need')}</div>`}
+      ${est ? html`<div class="hint">${t('body.fat.methods', { list: est.methods.map((m) => fatMethodLabel(m.method) + ' ' + fmtNum(m.pct, 1)).join(' · ') })}</div>` : html`<div class="hint">${t('body.fat.need')}</div>`}
       <div class="kv"><span>${t('body.ratio.wh')}</span><span>${ratios.waistToHeight != null ? fmtNum(ratios.waistToHeight, 2) : '—'}</span></div>
       <div class="kv"><span>${t('body.ratio.whr')}</span><span>${ratios.waistToHip != null ? fmtNum(ratios.waistToHip, 2) : '—'}</span></div>
       <div class="hint">${t('body.ratio.hint')}</div>

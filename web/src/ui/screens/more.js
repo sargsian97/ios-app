@@ -31,7 +31,7 @@ export function More() {
     <//>
     <${List} title=${t('more.journal')}>
       <${Row} icon="cal" color="var(--k-cal)" label=${t('more.history')} sub=${t('more.history.sub')} href="/more/history"/>
-      <${Row} icon="list" color="var(--k-cal)" label=${t('more.days.short')} sub=${t('more.days.sub')} href="/food/days"/>
+      <${Row} icon="list" color="var(--k-cal)" label=${t('food.days')} sub=${t('more.days.sub')} href="/food/days"/>
     <//>
     <${List} title=${t('more.lists')}>
       <${Row} icon="food" color="var(--k-food)" label=${t('food.library')} sub=${t('more.library.sub')} href="/food/library"/>
