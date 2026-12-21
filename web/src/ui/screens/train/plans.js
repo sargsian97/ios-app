@@ -1,15 +1,15 @@
 /* Шаблоны тренировок: список, редактор (упражнения с целями: подходы, повторы или время, вес, RIR, отдых,
    суперсеты, варианты), день недели, запуск. Полный конструктор программ — этап 9. */
-import { html, useApp, useData, useState, useEffect, navigate, goBack, todayYmd } from '../../core.js';
+import { html, useApp, useData, useState, useEffect, useRef, navigate, goBack, todayYmd } from '../../core.js';
 import { Page, Confirm, Field, Sheet } from '../../kit.js';
 import { Icon } from '../../icons.js';
 import { t } from '../../../i18n/index.js';
-import { planItems } from '../../../domain/workout.js';
+import { planItems, groupPlans } from '../../../domain/workout.js';
 import { toDisplay, fromDisplay } from '../../../domain/units.js';
 import { uid } from '../../../data/ids.js';
 import { useCatalog, wdLabel, wdShort, weightUnit, fmtClock } from '../../train/catalog.js';
 import { ExercisePicker } from '../../train/picker.js';
-import { NumIn } from '../../train/inputs.js';
+import { NumIn, useAutosave } from '../../train/inputs.js';
 import { startWorkout, sortPlans } from './train.js';
 
 const GROUPS = 'ABCDEFGH';
@@ -17,20 +17,22 @@ const GROUPS = 'ABCDEFGH';
 export function PlanList({ route }) {
   const fromMore = !!route && route.path.startsWith('/more');
   const { repos } = useApp();
-  useData(['workoutPlans']);
+  useData(['workoutPlans', 'workoutPrograms']);
   const cat = useCatalog();
   const [archived, setArchived] = useState(false);
   const plans = sortPlans(repos.workoutPlan.list((p) => !!p.archived === archived));
+  const groups = groupPlans(plans, repos.workoutProgram.list());
+  const titled = groups.some((g) => g.programId);
+  const row = (p) => html`<button class="lrow" type="button" onClick=${() => navigate('/train/plan/' + encodeURIComponent(p.id))}>
+    <span class="lico" style="--cc:var(--k-str)"><span class="wk-wd">${p.weekday != null ? wdShort(p.weekday) : '—'}</span></span>
+    <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${planItems(p).slice(0, 4).map((it) => (cat.byId[it.exerciseId] && !(it.alternatives || []).length ? cat.byId[it.exerciseId].name : it.name)).join(' · ')}</span></span>
+    <span class="lv">${planItems(p).length}</span></button>`;
   return html`<${Page} title=${t('train.plans')} icon="list" color="linear-gradient(135deg,#5AC8FA,#007AFF)" back=${fromMore ? '/more' : '/train'} backLabel=${fromMore ? t('nav.more') : t('nav.train')}
       right=${html`<button class="small icn" aria-label=${t('train.plan.new')} onClick=${() => navigate('/train/plan/new')}><${Icon} name="plus"/></button>`}>
     <div class="pills" role="radiogroup">${[[false, 'train.plan.active'], [true, 'train.lib.archived']].map(([v, l]) => html`<button role="radio" aria-checked=${archived === v} class=${'pill sm' + (archived === v ? ' on' : '')} onClick=${() => setArchived(v)}>${t(l)}</button>`)}</div>
-    <div class="list">
-      ${plans.map((p) => html`<button class="lrow" type="button" onClick=${() => navigate('/train/plan/' + encodeURIComponent(p.id))}>
-        <span class="lico" style="--cc:var(--k-str)"><span class="wk-wd">${p.weekday != null ? wdShort(p.weekday) : '—'}</span></span>
-        <span class="ltext"><span class="ll">${p.name}</span><span class="ls">${planItems(p).slice(0, 4).map((it) => (cat.byId[it.exerciseId] && !(it.alternatives || []).length ? cat.byId[it.exerciseId].name : it.name)).join(' · ')}</span></span>
-        <span class="lv">${planItems(p).length}</span></button>`)}
-      ${!plans.length ? html`<div class="empty">${archived ? t('train.plan.noArchived') : t('train.plan.none')}</div>` : null}
-    </div>
+    ${groups.map((g) => html`${titled ? html`<div class="ltitle">${g.programId ? t('train.plan.ofProgram', { name: g.name }) : t('train.plan.own')}</div>` : null}
+      <div class="list">${g.plans.map(row)}</div>`)}
+    ${!plans.length ? html`<div class="card empty">${archived ? t('train.plan.noArchived') : t('train.plan.none')}</div>` : null}
     <p class="lfoot">${t('train.plan.foot')}</p>
   <//>`;
 }
@@ -47,7 +49,11 @@ export function PlanEditor({ route }) {
   const units = repos.profile.get().units;
   const id = decodeURIComponent(route.parts[2] || 'new');
   const isNew = id === 'new';
-  const doc = isNew ? null : repos.workoutPlan.get(id);
+  const freshId = useRef(null);
+  if (!freshId.current) freshId.current = 'p-' + uid();
+  const docId = isNew ? freshId.current : id;
+  const doc = repos.workoutPlan.get(docId);
+  const auto = useAutosave((p) => repos.workoutPlan.save(p));
   const [d, setD] = useState(null);
   const [picker, setPicker] = useState(null);
   const [ask, setAsk] = useState(null);
@@ -60,19 +66,18 @@ export function PlanEditor({ route }) {
   }, [doc, id]);
   if (!d || forId !== id) return html`<${Page} title=${t('train.plans')} back="/train/plans" backLabel=${t('train.plans')}><div class="card empty">${isNew ? '' : t('train.plan.notFound')}</div><//>`;
   const items = d.sections[0] ? d.sections[0].items : [];
-  const setItems = (next) => setD(Object.assign({}, d, { sections: [Object.assign({}, d.sections[0] || { id: 'main', kind: 'main', name: '' }, { items: next })].concat(d.sections.slice(1)) }));
+  /* правки сохраняются сами; новый шаблон появляется с первой правкой */
+  const change = (patch) => {
+    const next = Object.assign({}, d, patch);
+    setD(next);
+    auto.queue(Object.assign({}, next, { id: docId, name: next.name.trim() || t('train.plan.untitled') }));
+  };
+  const setItems = (next) => change({ sections: [Object.assign({}, d.sections[0] || { id: 'main', kind: 'main', name: '' }, { items: next })].concat(d.sections.slice(1)) });
   const setItem = (i, patch) => setItems(items.map((x, j) => (j === i ? Object.assign({}, x, patch) : x)));
-  const dirty = isNew || JSON.stringify(doc) !== JSON.stringify(d);
-  async function save(andGo = true) {
-    const data = Object.assign({}, d, { name: d.name.trim() || t('train.plan.untitled') });
-    const saved = isNew ? await repos.workoutPlan.create(Object.assign(data, { id: 'p-' + uid() })) : await repos.workoutPlan.save(Object.assign(data, { id }));
-    if (andGo) goBack('/train/plans');
-    return saved;
-  }
   async function startNow() {
-    const saved = dirty ? await save(false) : doc;
+    await auto.flush();
     if (repos.workoutSession.get('current')) { navigate('/train/session'); return; }
-    startWorkout(app, { plan: saved, date: todayYmd(), catalog: cat.byId });
+    startWorkout(app, { plan: repos.workoutPlan.get(docId), date: todayYmd(), catalog: cat.byId });
   }
   function pick(ex) {
     if (picker.mode === 'add') setItems(items.concat([newItem(ex)]));
@@ -89,11 +94,11 @@ export function PlanEditor({ route }) {
     setItems(items.map((x, j) => (j === i - 1 || j === i ? Object.assign({}, x, { group: g, groupKind: 'superset' }) : x)));
   };
   return html`<${Page} title=${isNew ? t('train.plan.new') : (d.name || t('train.plan.untitled'))} back="/train/plans" backLabel=${t('train.plans')}
-      right=${html`<button class="small primary" disabled=${!dirty} onClick=${() => save()}>${t('common.save')}</button>`}>
+      right=${html`<button class="small primary" onClick=${async () => { await auto.flush(); goBack('/train/plans'); }}>${t('common.done')}</button>`}>
     <div class="card pad">
-      <${Field} label=${t('train.plan.name')}><input value=${d.name} placeholder=${t('train.plan.namePh')} onInput=${(e) => setD(Object.assign({}, d, { name: e.currentTarget.value }))}/><//>
+      <${Field} label=${t('train.plan.name')}><input value=${d.name} placeholder=${t('train.plan.namePh')} onInput=${(e) => change({ name: e.currentTarget.value })}/><//>
       <div class="lbl">${t('train.plan.weekday')}</div>
-      <div class="pills wk-wds" role="radiogroup">${[null, 0, 1, 2, 3, 4, 5, 6].map((w) => html`<button role="radio" aria-checked=${d.weekday === w} class=${'pill sm' + (d.weekday === w ? ' on' : '')} onClick=${() => setD(Object.assign({}, d, { weekday: w }))}>${w == null ? t('train.plan.noDay') : wdShort(w)}</button>`)}</div>
+      <div class="pills wk-wds" role="radiogroup">${[null, 0, 1, 2, 3, 4, 5, 6].map((w) => html`<button role="radio" aria-checked=${d.weekday === w} aria-label=${w == null ? t('train.plan.anyDay') : wdLabel(w)} class=${'pill sm' + (d.weekday === w ? ' on' : '')} onClick=${() => change({ weekday: w })}>${w == null ? t('train.plan.noDay') : wdShort(w)}</button>`)}</div>
     </div>
     ${items.map((it, i) => {
       const ex = cat.byId[it.exerciseId];
@@ -135,12 +140,12 @@ export function PlanEditor({ route }) {
     ${!items.length ? html`<div class="card empty">${t('train.plan.empty')}</div>` : null}
     <button class="primary wk-add" onClick=${() => setPicker({ mode: 'add' })}><${Icon} name="plus"/>${t('train.ex.add')}</button>
     ${items.length ? html`<button class="wk-more" onClick=${startNow}>${t('train.plan.start')}</button>` : null}
-    ${!isNew ? html`<div class="row" style="margin-bottom:12px">
-      <button class="grow" onClick=${async () => { await repos.workoutPlan.update(id, { archived: !doc.archived }); goBack('/train/plans'); }}>${doc.archived ? t('train.ex.unarchive') : t('train.ex.archive')}</button>
-      <button class="grow" onClick=${async () => { const copy = await repos.workoutPlan.create(Object.assign({}, d, { id: 'p-' + uid(), name: d.name + ' ' + t('train.plan.copy'), legacyKey: '', weekday: null })); navigate('/train/plan/' + copy.id, { replace: true }); }}>${t('train.plan.duplicate')}</button>
+    ${doc ? html`<div class="row" style="margin-bottom:12px">
+      <button class="grow" onClick=${async () => { await auto.flush(); await repos.workoutPlan.update(docId, { archived: !doc.archived }); goBack('/train/plans'); }}>${doc.archived ? t('train.ex.unarchive') : t('train.ex.archive')}</button>
+      <button class="grow" onClick=${async () => { await auto.flush(); const copy = await repos.workoutPlan.create(Object.assign({}, d, { id: 'p-' + uid(), name: d.name + ' ' + t('train.plan.copy'), legacyKey: '', weekday: null })); navigate('/train/plan/' + copy.id, { replace: true }); }}>${t('train.plan.duplicate')}</button>
       <button class="danger" onClick=${() => setAsk(true)}>${t('common.delete')}</button>
     </div>` : null}
     <${ExercisePicker} open=${!!picker} onClose=${() => setPicker(null)} onPick=${pick}/>
-    ${ask ? html`<${Confirm} text=${t('train.plan.deleteAsk')} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(null)} onYes=${async () => { setAsk(null); await repos.workoutPlan.remove(id); goBack('/train/plans'); }}/>` : null}
+    ${ask ? html`<${Confirm} text=${t('train.plan.deleteAsk')} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(null)} onYes=${async () => { setAsk(null); auto.drop(); await repos.workoutPlan.remove(docId); goBack('/train/plans'); }}/>` : null}
   <//>`;
 }

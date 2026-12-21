@@ -6,7 +6,7 @@ import { Icon } from '../../icons.js';
 import { t, fmtNum } from '../../../i18n/index.js';
 import { gymFromTemplate, EQUIPMENT_CATEGORIES, plateColor, defaultGym } from '../../../domain/gym.js';
 import { uid } from '../../../data/ids.js';
-import { NumIn, parseNum } from '../../train/inputs.js';
+import { NumIn, parseNum, useAutosave } from '../../train/inputs.js';
 import { equipLabel, tplLabel, tplSub, eqCatLabel, barLabel, stackLabel } from '../../train/catalog.js';
 
 export const GYM_ICONS = ['gym', 'house', 'garage', 'train', 'bolt', 'heart', 'target'];
@@ -57,19 +57,23 @@ export function GymEditor({ route }) {
   const [forId, setForId] = useState(null);
   const [ask, setAsk] = useState(false);
   const [dbList, setDbList] = useState(null);
+  const auto = useAutosave((g) => repos.gym.save(g));
   useEffect(() => { if (doc && forId !== id) { setD(JSON.parse(JSON.stringify(doc))); setForId(id); setDbList(null); } }, [doc, id]);
   if (!doc) return html`<${Page} title=${t('gym.title')} back="/train/gyms" backLabel=${t('gym.title')}><div class="card empty">${t('gym.notFound')}</div><//>`;
   if (!d || forId !== id) return null;
   const prof = repos.workoutProfile.get();
   const isDef = (defaultGym(repos.gym.list(), prof) || {}).id === id;
-  const set = (patch) => setD(Object.assign({}, d, patch));
+  /* правки сохраняются сами: уход по вкладке не теряет их */
+  const set = (patch) => {
+    const next = Object.assign({}, d, patch);
+    setD(next);
+    auto.queue(Object.assign({}, next, { id, name: next.name.trim() || tplLabel(next.template) }));
+  };
   const setRow = (key, i, patch) => set({ [key]: d[key].map((x, j) => (j === i ? Object.assign({}, x, patch) : x)) });
   const delRow = (key, i) => set({ [key]: d[key].filter((_, j) => j !== i) });
-  const dirty = JSON.stringify(doc) !== JSON.stringify(d);
-  const save = async () => { await repos.gym.save(Object.assign({}, d, { id, name: d.name.trim() || tplLabel(d.template) })); };
   const dbMode = (d.dumbbells.list || []).length || dbList != null ? 'list' : 'range';
   return html`<${Page} title=${d.name || t('gym.title')} icon=${d.icon || 'gym'} color="linear-gradient(135deg,#9B99FF,#5856D6)" back="/train/gyms" backLabel=${t('gym.title')}
-      right=${html`<button class="small primary" disabled=${!dirty} onClick=${async () => { await save(); goBack('/train/gyms'); }}>${t('common.save')}</button>`}>
+      right=${html`<button class="small primary" onClick=${async () => { await auto.flush(); goBack('/train/gyms'); }}>${t('common.done')}</button>`}>
     <div class="card pad">
       <${Field} label=${t('gym.name')}><input value=${d.name} onInput=${(e) => set({ name: e.currentTarget.value })}/><//>
       <div class="lbl">${t('gym.icon')}</div>
@@ -125,9 +129,9 @@ export function GymEditor({ route }) {
     <//>
 
     <div class="row" style="margin-bottom:12px">
-      <button class="grow" onClick=${async () => { if (dirty) await save(); const copy = await repos.gym.create(Object.assign({}, d, { id: 'g-' + uid(), name: d.name + ' ' + t('train.plan.copy'), isDefault: false })); navigate('/train/gym/' + encodeURIComponent(copy.id), { replace: true }); }}>${t('gym.duplicate')}</button>
+      <button class="grow" onClick=${async () => { await auto.flush(); const copy = await repos.gym.create(Object.assign({}, d, { id: 'g-' + uid(), name: d.name + ' ' + t('train.plan.copy'), isDefault: false })); navigate('/train/gym/' + encodeURIComponent(copy.id), { replace: true }); }}>${t('gym.duplicate')}</button>
       <button class="danger" onClick=${() => setAsk(true)}>${t('common.delete')}</button>
     </div>
-    ${ask ? html`<${Confirm} text=${t('gym.deleteAsk', { name: d.name })} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(false)} onYes=${async () => { setAsk(false); await repos.gym.remove(id); if (isDef) await repos.workoutProfile.update({ defaultGymId: null }); goBack('/train/gyms'); }}/>` : null}
+    ${ask ? html`<${Confirm} text=${t('gym.deleteAsk', { name: d.name })} yes=${t('common.delete')} danger=${true} onNo=${() => setAsk(false)} onYes=${async () => { setAsk(false); auto.drop(); await repos.gym.remove(id); if (isDef) await repos.workoutProfile.update({ defaultGymId: null }); goBack('/train/gyms'); }}/>` : null}
   <//>`;
 }

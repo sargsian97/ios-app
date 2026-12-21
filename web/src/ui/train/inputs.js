@@ -1,5 +1,6 @@
 /* Поля ввода тренировки: число с запятой (текст хранится, пока поле в фокусе), шкала RIR, настройки подхода. */
-import { html, useState, useEffect } from '../core.js';
+import { html, useState, useEffect, useRef, registerFlush } from '../core.js';
+import { toast } from '../toast.js';
 import { setActiveField, clearActiveField } from './keybar.js';
 import { Sheet } from '../kit.js';
 import { t, fmtNum } from '../../i18n/index.js';
@@ -60,4 +61,37 @@ export function SetSheet({ open, set, onChange, onDelete, onClose, loadout = nul
     </div>
     <button class="danger" style="width:100%;margin-top:14px" onClick=${onDelete}>${t('train.set.delete')}</button>
   <//>`;
+}
+
+/* Автосохранение черновика редактора: queue(doc) — записать с задержкой, flush() — сразу, drop() — забыть
+   (перед удалением). Уход с экрана и сворачивание приложения записывают сами. */
+const AUTOSAVE_MS = 400;
+export function useAutosave(save) {
+  const ref = useRef(null);
+  if (!ref.current) {
+    const box = { doc: null, timer: null, save };
+    box.flush = () => {
+      clearTimeout(box.timer);
+      const doc = box.doc;
+      box.doc = null;
+      return doc ? Promise.resolve(box.save(doc)).catch(() => toast({ text: t('train.autosave.fail') })) : Promise.resolve();
+    };
+    box.queue = (doc) => { box.doc = doc; clearTimeout(box.timer); box.timer = setTimeout(box.flush, AUTOSAVE_MS); };
+    box.drop = () => { clearTimeout(box.timer); box.doc = null; };
+    ref.current = box;
+  }
+  ref.current.save = save;
+  useEffect(() => { const off = registerFlush(ref.current.flush); return () => { off(); ref.current.flush(); }; }, []);
+  return ref.current;
+}
+
+/* Кардио в тренировке и в истории: скорость, наклон, пульс, калории с часов и свои, шаги */
+export function CardioFields({ e, onEx }) {
+  const c = e.cardio || {};
+  const set = (k, v) => onEx({ cardio: Object.assign({ inSteps: true }, c, { [k]: v }) });
+  const F = [['speedKmh', 'cardio.speed', 1], ['inclinePct', 'cardio.incline', 1], ['avgHr', 'cardio.avgHr', 0], ['maxHr', 'cardio.maxHr', 0], ['kcalWatch', 'cardio.kcalWatch', 0], ['kcal', 'cardio.kcal', 0], ['steps', 'cardio.steps', 0]];
+  return html`<div class="grid2 wk-cardio">
+    ${F.map(([k, l, d]) => html`<label class="fld"><span class="lbl">${t(l)}</span><${NumIn} mode=${d ? 'decimal' : 'numeric'} digits=${d} value=${c[k]} label=${t(l)} onCommit=${(v) => set(k, v == null ? null : d ? v : Math.round(v))}/></label>`)}
+    <label class="fld"><span class="lbl">${t('cardio.inSteps')}</span><button class=${'sw' + (c.inSteps !== false ? ' on' : '')} role="switch" aria-checked=${c.inSteps !== false} aria-label=${t('cardio.inSteps')} onClick=${() => set('inSteps', c.inSteps === false)}><i></i></button></label>
+  </div>`;
 }
